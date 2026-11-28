@@ -204,7 +204,8 @@ function exerciseHistory(id, unit) {
   if (!points.length) return [];
   const first = new Date(`${points[0].date}T12:00:00Z`);
   first.setUTCDate(first.getUTCDate() - 1);
-  const last = new Date(`${points[points.length - 1].date}T12:00:00Z`);
+  const lastDate = points[points.length - 1].date < today() ? today() : points[points.length - 1].date;
+  const last = new Date(`${lastDate}T12:00:00Z`);
   const complete = [];
   for (let day = first.getTime(); day <= last.getTime(); day += 86400000) {
     const date = new Date(day).toISOString().slice(0,10);

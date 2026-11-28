@@ -45,6 +45,8 @@ test('suivi : secondes, poids et graphiques à partir de zéro sans mélanger le
   assert.match(modal, /<title>31 déc\. 2025 : 0<\/title>/);
   assert.match(modal, /<title>2 janv\. 2026 : 0<\/title>/);
   assert.match(modal, /<title>3 janv\. 2026 : 0<\/title>/);
+  const currentDate = new Date().toLocaleDateString('fr-FR', {day:'numeric',month:'short',year:'numeric'});
+  assert.ok(modal.includes(`<title>${currentDate} : 0</title>`));
 
   click({action:'close-chart'});
   click({action:'log-edit-entry',id:'new',entryIndex:'0'});
