@@ -41,6 +41,7 @@ const state = {
   sessions:Array.isArray(saved.sessions) ? saved.sessions.filter(session => session && typeof session.id === 'string' && typeof session.name === 'string' && validItems(session.items)) : [],
   draft:saved.draft && typeof saved.draft.name === 'string' && validItems(saved.draft.items) ? saved.draft : {id:null, name:'Ma séance', items:[]},
   logs:Array.isArray(saved.logs) ? saved.logs.filter(validLog) : [], logDraft:null, chart:null,
+  trackingView:'list', calendarMonth:today().slice(0,7), calendarDate:null,
   sound:saved.sound !== false, detail:null, runner:restoredRunner && !restoredRunner.paused ? restoredRunner : null, resumeRunner:restoredRunner?.paused ? restoredRunner : null, runnerVisible:false, replaceIndex:null,
   generatorMinutes:'20', generatorFilters:{search:'', bodyParts:[], equipmentGroups:['mat'], types:['strength']}
 };
@@ -150,9 +151,43 @@ function logForm() {
   const title = editingEntry ? 'Modifier un exercice' : draft.logId ? 'Modifier la séance' : 'Nouvelle séance';
   return `<form class="panel log-form" id="log-form"><h2>${title}</h2>${editingEntry ? '' : `<div class="generator-fields"><label>Date<input type="date" data-log="date" value="${escapeHtml(draft.date)}" max="${today()}"></label><label>Nom<input type="text" data-log="name" maxlength="80" value="${escapeHtml(draft.name)}"></label></div>`}${exerciseDatalist()}${draft.entries.map((entry,i) => `<div class="log-entry"><div class="log-entry-head"><input type="text" list="exercise-names" placeholder="Exercice…" data-entry-ex="${i}" value="${entry.exerciseId ? escapeHtml(byId(entry.exerciseId).name) : escapeHtml(entry.text || '')}" aria-label="Exercice"><button type="button" class="text-button" data-action="log-remove-entry" data-index="${i}" ${editingEntry ? 'hidden' : ''}>Retirer</button></div><label>Unité<select data-entry-unit="${i}"><option value="reps" ${entry.unit !== 'seconds' ? 'selected' : ''}>Répétitions</option><option value="seconds" ${entry.unit === 'seconds' ? 'selected' : ''}>Secondes</option></select></label>${entry.sets.map((set,j) => `<div class="log-set"><span>Série ${j+1}</span><input type="number" min="1" max="${entry.unit === 'seconds' ? 3600 : 999}" step="1" inputmode="numeric" placeholder="${entry.unit === 'seconds' ? 'Secondes' : 'Reps'}" data-entry="${i}" data-set="${j}" data-field="value" value="${escapeHtml(set.value)}" aria-label="${entry.unit === 'seconds' ? 'Secondes' : 'Répétitions'} série ${j+1}"><input type="number" min="0" max="1000" step="0.5" inputmode="decimal" placeholder="Poids (kg)" data-entry="${i}" data-set="${j}" data-field="weight" value="${escapeHtml(set.weight)}" aria-label="Poids série ${j+1}"><button type="button" class="text-button" data-action="log-remove-set" data-index="${i}" data-set="${j}" aria-label="Retirer la série ${j+1}">×</button></div>`).join('')}<button type="button" class="text-button" data-action="log-add-set" data-index="${i}">+ Série</button></div>`).join('')}<div class="log-actions">${editingEntry ? '' : '<button type="button" class="secondary" data-action="log-add-entry">+ Exercice</button>'}<button type="submit" class="primary">Enregistrer</button><button type="button" class="text-button" data-action="log-cancel">Annuler</button></div></form>`;
 }
+function logCard(log) {
+  return `<article class="panel log-card"><div class="log-card-head"><div><strong>${escapeHtml(log.name)}</strong><small>${formatDate(log.date)}</small></div><div class="log-actions"><button class="secondary" data-action="log-edit" data-id="${escapeHtml(log.id)}">Modifier la séance</button><button class="secondary danger" data-action="log-delete" data-id="${escapeHtml(log.id)}">Supprimer</button></div></div>${log.entries.map((entry,index) => `<div class="log-line"><div><strong>${escapeHtml(byId(entry.exerciseId).name)}</strong><span>${entry.sets.map(set => `${set[entryUnit(entry)]} ${entryUnit(entry) === 'seconds' ? 's' : 'reps'}${set.weight !== null ? ` × ${set.weight} kg` : ''}`).join(' · ')}</span></div><div class="log-actions"><button class="text-button" data-action="log-edit-entry" data-id="${escapeHtml(log.id)}" data-entry-index="${index}">Modifier</button><button class="text-button" data-action="chart" data-id="${escapeHtml(entry.exerciseId)}" data-unit="${entryUnit(entry)}">Voir le graphique ↗</button></div></div>`).join('')}</article>`;
+}
+function trackingCalendar(logs) {
+  const [year, month] = state.calendarMonth.split('-').map(Number);
+  const first = new Date(year, month - 1, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const days = new Date(year, month, 0).getDate();
+  const counts = new Map();
+  for (const log of logs) counts.set(log.date, (counts.get(log.date) || 0) + 1);
+  const selected = logs.filter(log => log.date === state.calendarDate);
+  const label = first.toLocaleDateString('fr-FR', {month:'long', year:'numeric'});
+  const cells = Array.from({length:offset + days}, (_, i) => {
+    if (i < offset) return '<span class="calendar-blank"></span>';
+    const day = i - offset + 1;
+    const date = `${state.calendarMonth}-${String(day).padStart(2,'0')}`;
+    const count = counts.get(date) || 0;
+    return `<button class="calendar-day ${count ? 'has-logs' : ''}" data-action="calendar-date" data-id="${date}" aria-pressed="${state.calendarDate === date}" aria-label="${formatDate(date)} : ${count} séance${count > 1 ? 's' : ''}"><span>${day}</span>${count ? `<small>${count} séance${count > 1 ? 's' : ''}</small>` : ''}</button>`;
+  }).join('');
+  return `<section class="panel tracking-calendar" aria-label="Calendrier des séances"><div class="calendar-header"><button class="secondary" data-action="calendar-month" data-id="-1" aria-label="Mois précédent">←</button><h2>${escapeHtml(label)}</h2><button class="secondary" data-action="calendar-month" data-id="1" aria-label="Mois suivant">→</button></div><div class="calendar-grid">${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(day => `<span class="calendar-weekday">${day}</span>`).join('')}${cells}</div></section><section class="log-list calendar-results" aria-live="polite">${state.calendarDate ? `<h2>Séances du ${formatDate(state.calendarDate)}</h2>${selected.length ? selected.map(logCard).join('') : '<p class="empty">Aucune séance ce jour-là.</p>'}` : '<p class="empty">Sélectionnez un jour pour voir ses séances.</p>'}</section>`;
+}
+function topExercises(logs) {
+  const counts = new Map();
+  for (const log of logs) {
+    const ids = new Set(log.entries.filter(entry => entry.sets.length).map(entry => entry.exerciseId));
+    for (const id of ids) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  const top = [...counts].sort((a,b) => b[1] - a[1] || byId(a[0]).name.localeCompare(byId(b[0]).name, 'fr')).slice(0,5);
+  return `<section class="panel top-exercises"><h2>Vos exercices les plus pratiqués</h2><p>Classés par nombre de séances enregistrées.</p>${top.length ? `<div class="top-exercises-grid">${top.map(([id,count]) => `<article class="top-exercise"><h3>${escapeHtml(byId(id).name)}</h3><small>${count} séance${count > 1 ? 's' : ''}</small>${['reps','seconds'].map(unit => {
+    const points = exerciseHistory(id, unit);
+    return points.length ? `<div class="top-chart"><strong>${unit === 'seconds' ? 'Secondes totales' : 'Répétitions totales'}</strong>${chartGraphic(points, byId(id).name, false, true)}</div>` : '';
+  }).join('')}<button class="text-button" data-action="chart" data-id="${escapeHtml(id)}" data-unit="${exerciseHistory(id,'reps').length ? 'reps' : 'seconds'}">Voir le graphique détaillé ↗</button></article>`).join('')}</div>` : '<p class="empty">Ajoutez une séance pour découvrir vos graphiques.</p>'}</section>`;
+}
 function trackingPage() {
   const logs = [...state.logs].sort((a,b) => b.date.localeCompare(a.date));
-  return `<div class="eyebrow"><span></span> VOTRE PROGRESSION</div><div class="heading-row"><div><h1>Suivi de vos <em>séances.</em></h1><p class="intro">Notez vos répétitions ou vos secondes et vos charges, même pour les séances faites hors de l’application.</p></div>${state.logDraft ? '' : '<button class="primary" data-action="log-new">＋ Ajouter une séance</button>'}</div>${state.logDraft ? logForm() : ''}<section class="log-list">${logs.length ? logs.map(log => `<article class="panel log-card"><div class="log-card-head"><div><strong>${escapeHtml(log.name)}</strong><small>${formatDate(log.date)}</small></div><div class="log-actions"><button class="secondary" data-action="log-edit" data-id="${escapeHtml(log.id)}">Modifier la séance</button><button class="secondary danger" data-action="log-delete" data-id="${escapeHtml(log.id)}">Supprimer</button></div></div>${log.entries.map((entry,index) => `<div class="log-line"><div><strong>${escapeHtml(byId(entry.exerciseId).name)}</strong><span>${entry.sets.map(set => `${set[entryUnit(entry)]} ${entryUnit(entry) === 'seconds' ? 's' : 'reps'}${set.weight !== null ? ` × ${set.weight} kg` : ''}`).join(' · ')}</span></div><div class="log-actions"><button class="text-button" data-action="log-edit-entry" data-id="${escapeHtml(log.id)}" data-entry-index="${index}">Modifier</button><button class="text-button" data-action="chart" data-id="${escapeHtml(entry.exerciseId)}" data-unit="${entryUnit(entry)}">Voir le graphique ↗</button></div></div>`).join('')}</article>`).join('') : '<p class="empty">Aucune séance suivie pour l’instant.</p>'}</section>`;
+  const viewButton = (view, label) => `<button class="${state.trackingView === view ? 'primary' : 'secondary'}" data-action="tracking-view" data-id="${view}" aria-pressed="${state.trackingView === view}">${label}</button>`;
+  return `<div class="eyebrow"><span></span> VOTRE PROGRESSION</div><div class="heading-row"><div><h1>Suivi de vos <em>séances.</em></h1><p class="intro">Notez vos répétitions ou vos secondes et vos charges, même pour les séances faites hors de l’application.</p></div>${state.logDraft ? '' : '<button class="primary" data-action="log-new">＋ Ajouter une séance</button>'}</div>${state.logDraft ? logForm() : ''}${topExercises(logs)}<div class="tracking-views" aria-label="Vue du suivi">${viewButton('list','Liste détaillée')}${viewButton('calendar','Calendrier')}</div>${state.trackingView === 'calendar' ? trackingCalendar(logs) : `<section class="log-list">${logs.length ? logs.map(logCard).join('') : '<p class="empty">Aucune séance suivie pour l’instant.</p>'}</section>`}`;
 }
 function exerciseHistory(id, unit) {
   return state.logs.map(log => {
@@ -178,16 +213,19 @@ function chartSvg(points, metric, color, side) {
   const ticks = [lo, (lo + hi) / 2, hi];
   return `<g>${ticks.map(v => `<text x="${ax + dx}" y="${y(v) + 4}" text-anchor="${anchor}" fill="${color}" font-size="11">${Math.round(v * 10) / 10}</text>`).join('')}<polyline fill="none" stroke="${color}" stroke-width="2" points="${data.map(p => `${x(p)},${y(p[metric])}`).join(' ')}"/>${data.map(p => `<circle cx="${x(p)}" cy="${y(p[metric])}" r="4" fill="${color}"><title>${formatDate(p.date)} : ${p[metric]}</title></circle>`).join('')}</g>`;
 }
+function chartGraphic(points, name, showWeight, showReps) {
+  const W = 520, H = 240, L = 48, R = 48, T = 16, B = 36;
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Évolution de ${escapeHtml(name)}"><line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="#555"/><line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="#555"/><line x1="${W - R}" y1="${T}" x2="${W - R}" y2="${H - B}" stroke="#555"/><text x="${L}" y="${H - 12}" font-size="11" fill="#aaa">${formatDate(points[0].date)}</text><text x="${W - R}" y="${H - 12}" font-size="11" text-anchor="end" fill="#aaa">${points.length > 1 ? formatDate(points[points.length - 1].date) : ''}</text>${showWeight ? chartSvg(points,'weight','#f2a65a','left') : ''}${showReps ? chartSvg(points,'value','#7bd88f','right') : ''}</svg>`;
+}
 function chartModal() {
   const exercise = byId(state.chart.id);
   const metric = state.chart.metric;
   const unit = state.chart.unit;
   const points = exerciseHistory(state.chart.id, unit);
   const units = ['reps','seconds'].filter(value => exerciseHistory(state.chart.id, value).length);
-  const W = 520, H = 240, L = 48, R = 48, T = 16, B = 36;
   const showWeight = metric !== 'reps', showReps = metric !== 'weight';
   const hasWeight = points.some(p => p.weight !== null);
-  const svg = points.length ? `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Évolution de ${escapeHtml(exercise.name)}"><line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="#555"/><line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="#555"/><line x1="${W - R}" y1="${T}" x2="${W - R}" y2="${H - B}" stroke="#555"/><text x="${L}" y="${H - 12}" font-size="11" fill="#aaa">${formatDate(points[0].date)}</text><text x="${W - R}" y="${H - 12}" font-size="11" text-anchor="end" fill="#aaa">${points.length > 1 ? formatDate(points[points.length - 1].date) : ''}</text>${showWeight ? chartSvg(points,'weight','#f2a65a','left') : ''}${showReps ? chartSvg(points,'value','#7bd88f','right') : ''}</svg>` : '';
+  const svg = points.length ? chartGraphic(points, exercise.name, showWeight, showReps) : '';
   const btn = (value,label) => `<button class="${metric === value ? 'primary' : 'secondary'}" data-action="chart-metric" data-id="${value}" aria-pressed="${metric === value}">${label}</button>`;
   const unitLabel = unit === 'seconds' ? 'secondes' : 'reps';
   const unitButtons = units.length > 1 ? `<div class="log-actions" aria-label="Unité des séries">${units.map(value => `<button class="${unit === value ? 'primary' : 'secondary'}" data-action="chart-unit" data-id="${value}" aria-pressed="${unit === value}">${value === 'seconds' ? 'Secondes' : 'Répétitions'}</button>`).join('')}</div>` : '';
@@ -244,6 +282,10 @@ function submitLog() {
     }
   } else {
     state.logs.push({id:uid(), date:draft.date, name:draft.name.trim().slice(0,80) || 'Séance', entries});
+  }
+  if (state.trackingView === 'calendar') {
+    state.calendarMonth = draft.date.slice(0,7);
+    state.calendarDate = draft.date;
   }
   state.logDraft = null;
   warning = '';
@@ -377,6 +419,16 @@ app.addEventListener('click', event => {
   const {action,id} = button.dataset;
   const index = Number(button.dataset.index);
   switch (action) {
+    case 'tracking-view': if (id === 'list' || id === 'calendar') { state.trackingView = id; render(); } break;
+    case 'calendar-date': state.calendarDate = id; render(); break;
+    case 'calendar-month': {
+      const [year, month] = state.calendarMonth.split('-').map(Number);
+      const date = new Date(year, month - 1 + Number(id), 1);
+      state.calendarMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2,'0')}`;
+      state.calendarDate = null;
+      render();
+      break;
+    }
     case 'log-new': newLogDraft(); render(); break;
     case 'log-edit': editLogDraft(id); render(); break;
     case 'log-edit-entry': editLogDraft(id, Number(button.dataset.entryIndex)); render(); break;
