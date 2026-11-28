@@ -45,6 +45,10 @@ test('suivi : secondes, poids et graphiques à partir de zéro sans mélanger le
   assert.match(modal, /<title>31 déc\. 2025 : 0<\/title>/);
   assert.match(modal, /<title>2 janv\. 2026 : 0<\/title>/);
   assert.match(modal, /<title>3 janv\. 2026 : 0<\/title>/);
+  assert.match(modal, /<circle[^>]*cy="204"[^>]*><title>31 déc\. 2025 : 0<\/title><\/circle>/);
+  assert.match(modal, /<circle[^>]*cy="204"[^>]*><title>3 janv\. 2026 : 0<\/title><\/circle>/);
+  assert.match(modal, /aucun poids renseigné/);
+  assert.doesNotMatch(modal, /<polyline[^>]*stroke="#f2a65a"/);
   const currentDate = new Date().toLocaleDateString('fr-FR', {day:'numeric',month:'short',year:'numeric'});
   assert.ok(modal.includes(`<title>${currentDate} : 0</title>`));
 

@@ -240,8 +240,8 @@ function chartModal() {
   const points = exerciseHistory(state.chart.id, unit);
   const units = ['reps','seconds'].filter(value => exerciseHistory(state.chart.id, value).length);
   const showWeight = metric !== 'reps', showReps = metric !== 'weight';
-  const hasWeight = points.some(p => p.weight !== null);
-  const svg = points.length ? chartGraphic(points, exercise.name, showWeight, showReps) : '';
+  const hasWeight = points.some(p => p.value > 0 && p.weight !== null);
+  const svg = points.length ? chartGraphic(points, exercise.name, showWeight && hasWeight, showReps) : '';
   const btn = (value,label) => `<button class="${metric === value ? 'primary' : 'secondary'}" data-action="chart-metric" data-id="${value}" aria-pressed="${metric === value}">${label}</button>`;
   const unitLabel = unit === 'seconds' ? 'secondes' : 'reps';
   const unitButtons = units.length > 1 ? `<div class="log-actions" aria-label="Unité des séries">${units.map(value => `<button class="${unit === value ? 'primary' : 'secondary'}" data-action="chart-unit" data-id="${value}" aria-pressed="${unit === value}">${value === 'seconds' ? 'Secondes' : 'Répétitions'}</button>`).join('')}</div>` : '';
