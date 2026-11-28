@@ -190,12 +190,27 @@ function trackingPage() {
   return `<div class="eyebrow"><span></span> VOTRE PROGRESSION</div><div class="heading-row"><div><h1>Suivi de vos <em>séances.</em></h1><p class="intro">Notez vos répétitions ou vos secondes et vos charges, même pour les séances faites hors de l’application.</p></div>${state.logDraft ? '' : '<button class="primary" data-action="log-new">＋ Ajouter une séance</button>'}</div>${state.logDraft ? logForm() : ''}${topExercises(logs)}<div class="tracking-views" aria-label="Vue du suivi">${viewButton('list','Liste détaillée')}${viewButton('calendar','Calendrier')}</div>${state.trackingView === 'calendar' ? trackingCalendar(logs) : `<section class="log-list">${logs.length ? logs.map(logCard).join('') : '<p class="empty">Aucune séance suivie pour l’instant.</p>'}</section>`}`;
 }
 function exerciseHistory(id, unit) {
-  return state.logs.map(log => {
+  const history = new Map();
+  for (const log of state.logs) {
     const sets = log.entries.filter(entry => entry.exerciseId === id && entryUnit(entry) === unit).flatMap(entry => entry.sets);
-    if (!sets.length) return null;
+    if (!sets.length) continue;
+    const point = history.get(log.date) || {date:log.date, value:0, weight:null};
+    point.value += sets.reduce((sum,set) => sum + set[unit], 0);
     const weights = sets.filter(set => set.weight !== null).map(set => set.weight);
-    return {date:log.date, value:sets.reduce((sum,set) => sum + set[unit], 0), weight:weights.length ? Math.max(...weights) : null};
-  }).filter(Boolean).sort((a,b) => a.date.localeCompare(b.date));
+    if (weights.length) point.weight = Math.max(point.weight ?? -Infinity, ...weights);
+    history.set(log.date, point);
+  }
+  const points = [...history.values()].sort((a,b) => a.date.localeCompare(b.date));
+  if (!points.length) return [];
+  const first = new Date(`${points[0].date}T12:00:00Z`);
+  first.setUTCDate(first.getUTCDate() - 1);
+  const last = new Date(`${points[points.length - 1].date}T12:00:00Z`);
+  const complete = [];
+  for (let day = first.getTime(); day <= last.getTime(); day += 86400000) {
+    const date = new Date(day).toISOString().slice(0,10);
+    complete.push(history.get(date) || {date, value:0, weight:0});
+  }
+  return complete;
 }
 function chartSvg(points, metric, color, side) {
   const W = 520, H = 240, L = 48, R = 48, T = 16, B = 36;

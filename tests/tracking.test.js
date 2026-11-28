@@ -9,7 +9,8 @@ test('suivi : secondes, poids et graphiques à partir de zéro sans mélanger le
     sound:false,
     logs:[
       {id:'old',date:'2026-01-01',name:'Ancien',entries:[{exerciseId:'repdb:plank',sets:[{reps:8,weight:null}]}]},
-      {id:'new',date:'2026-01-02',name:'Nouveau',entries:[{exerciseId:'repdb:plank',unit:'seconds',sets:[{seconds:30,weight:20},{seconds:15,weight:0}]}]}
+      {id:'new',date:'2026-01-02',name:'Nouveau',entries:[{exerciseId:'repdb:plank',unit:'seconds',sets:[{seconds:30,weight:20},{seconds:15,weight:0}]}]},
+      {id:'later',date:'2026-01-04',name:'Plus tard',entries:[{exerciseId:'repdb:plank',sets:[{reps:6,weight:null}]}]}
     ]
   });
   const globals = {
@@ -35,11 +36,15 @@ test('suivi : secondes, poids et graphiques à partir de zéro sans mélanger le
   assert.doesNotMatch(modal, /2026 : 8/);
   assert.match(modal, /x="42" y="208"[^>]*>0<\/text>/);
   assert.match(modal, /x="478" y="208"[^>]*>0<\/text>/);
+  assert.match(modal, /<title>1 janv\. 2026 : 0<\/title>/);
   click({action:'chart-unit',id:'reps'});
   modal = app.innerHTML.split('<section class="modal chart-modal"')[1];
   assert.match(modal, /Reps totales/);
   assert.match(modal, /2026 : 8/);
   assert.doesNotMatch(modal, /2026 : 45/);
+  assert.match(modal, /<title>31 déc\. 2025 : 0<\/title>/);
+  assert.match(modal, /<title>2 janv\. 2026 : 0<\/title>/);
+  assert.match(modal, /<title>3 janv\. 2026 : 0<\/title>/);
 
   click({action:'close-chart'});
   click({action:'log-edit-entry',id:'new',entryIndex:'0'});
