@@ -99,3 +99,75 @@ test('une séance en arrière-plan continue et survit au rechargement', async t 
   click({action:'resume'});
   assert.match(app.innerHTML, /Bravo, vous l’avez fait/);
 });
+
+test('enregistrement sous un nouveau nom et renommage préservent les séances existantes', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  const original = {id:'original', name:'Séance A', items:[{exerciseId:'0001', sets:1, work:30, rest:10}]};
+  let stored = JSON.stringify({sound:false, sessions:[original], draft:structuredClone(original)});
+  let answer;
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
+    prompt:() => answer,
+    confirm:() => true
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  await import('../app.js?saved-session-test');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'session'});
+  click({action:'adjust', index:'0', field:'sets', delta:'1'});
+  answer = '  Séance B  ';
+  click({action:'save'});
+  let state = JSON.parse(stored);
+  assert.equal(state.sessions.length, 2);
+  assert.deepEqual(state.sessions[0], original);
+  assert.notEqual(state.sessions[1].id, original.id);
+  assert.equal(state.sessions[1].name, 'Séance B');
+  assert.equal(state.sessions[1].items[0].sets, 2);
+
+  click({action:'adjust', index:'0', field:'sets', delta:'1'});
+  answer = 'Séance A';
+  click({action:'save'});
+  assert.match(app.innerHTML, /porte déjà ce nom/);
+  assert.equal(JSON.parse(stored).sessions[1].items[0].sets, 2);
+  answer = 'Séance B';
+  click({action:'save'});
+  state = JSON.parse(stored);
+  assert.equal(state.sessions.length, 2);
+  assert.equal(state.sessions[1].items[0].sets, 3);
+
+  click({page:'saved'});
+  assert.match(app.innerHTML, /data-action="rename"/);
+  const copyId = state.sessions[1].id;
+  answer = 'Séance A';
+  click({action:'rename', id:copyId});
+  assert.match(app.innerHTML, /porte déjà ce nom/);
+  answer = '   ';
+  click({action:'rename', id:copyId});
+  assert.match(app.innerHTML, /entre 1 et 80/);
+  answer = null;
+  click({action:'rename', id:copyId});
+  assert.equal(JSON.parse(stored).sessions[1].name, 'Séance B');
+  answer = 'Séance C';
+  click({action:'rename', id:copyId});
+  state = JSON.parse(stored);
+  assert.equal(state.sessions[1].name, 'Séance C');
+  assert.equal(state.draft.name, 'Séance C');
+  assert.deepEqual(state.sessions[0], original);
+  assert.match(app.innerHTML, /<h2>Séance C<\/h2>/);
+
+  await import('../app.js?saved-session-reload-test');
+  click({page:'saved'});
+  assert.match(app.innerHTML, /<h2>Séance A<\/h2>/);
+  assert.match(app.innerHTML, /<h2>Séance C<\/h2>/);
+  click({action:'load', id:copyId});
+  answer = 'Séance C';
+  click({action:'save'});
+  assert.equal(JSON.parse(stored).sessions.length, 2);
+});

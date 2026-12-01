@@ -125,7 +125,7 @@ function generatorPage() {
   return `<div class="eyebrow"><span></span> SÉANCE AUTOMATIQUE</div><div class="heading-row"><div><h1>Une séance <em>sur mesure.</em></h1><p class="intro">Choisissez vos objectifs, puis personnalisez votre séance avant de commencer.</p></div><button class="secondary" data-page="session">Retour à ma séance</button></div>${generatorForm()}`;
 }
 function savedPage() {
-  return `<div class="eyebrow"><span></span> VOTRE COLLECTION</div><div class="heading-row"><div><h1>Vos séances, <em>à retrouver.</em></h1><p class="intro">Tous vos programmes enregistrés, prêts à être repris.</p></div><div class="collection-actions"><label class="secondary import-session">Importer un JSON<input id="session-file" type="file" accept=".json,application/json"></label><button class="primary" data-action="new">＋ Nouvelle séance</button></div></div><div class="saved-grid">${state.sessions.length ? state.sessions.map(session => `<article class="panel saved-card"><div class="eyebrow muted">SÉANCE ENREGISTRÉE</div><h2>${escapeHtml(session.name)}</h2><p>${session.items.length} bloc${session.items.length > 1 ? 's' : ''} · ${formatTime(makeTimeline(session.items).reduce((sum,phase) => sum + phase.duration,0))}</p><div class="tags">${session.items.slice(0,3).map(item => `<span>${escapeHtml(itemName(item))}</span>`).join('')}</div><div class="saved-actions"><button class="primary" data-action="load" data-id="${escapeHtml(session.id)}">Ouvrir ↗</button><button class="text-button" data-action="log-from-saved" data-id="${escapeHtml(session.id)}">Ajouter au suivi</button><button class="text-button" data-action="export-saved" data-id="${escapeHtml(session.id)}">Exporter JSON</button><button class="text-button danger" data-action="delete" data-id="${escapeHtml(session.id)}">Supprimer</button></div></article>`).join('') : '<div class="empty"><strong>Pas encore de séance enregistrée.</strong><p>Créez votre premier programme et retrouvez-le ici.</p><button class="secondary" data-page="library">Explorer les exercices ↗</button></div>'}</div>`;
+  return `<div class="eyebrow"><span></span> VOTRE COLLECTION</div><div class="heading-row"><div><h1>Vos séances, <em>à retrouver.</em></h1><p class="intro">Tous vos programmes enregistrés, prêts à être repris.</p></div><div class="collection-actions"><label class="secondary import-session">Importer un JSON<input id="session-file" type="file" accept=".json,application/json"></label><button class="primary" data-action="new">＋ Nouvelle séance</button></div></div><div class="saved-grid">${state.sessions.length ? state.sessions.map(session => `<article class="panel saved-card"><div class="eyebrow muted">SÉANCE ENREGISTRÉE</div><h2>${escapeHtml(session.name)}</h2><p>${session.items.length} bloc${session.items.length > 1 ? 's' : ''} · ${formatTime(makeTimeline(session.items).reduce((sum,phase) => sum + phase.duration,0))}</p><div class="tags">${session.items.slice(0,3).map(item => `<span>${escapeHtml(itemName(item))}</span>`).join('')}</div><div class="saved-actions"><button class="primary" data-action="load" data-id="${escapeHtml(session.id)}">Ouvrir ↗</button><button class="text-button" data-action="rename" data-id="${escapeHtml(session.id)}" aria-label="Renommer ${escapeHtml(session.name)}">Renommer</button><button class="text-button" data-action="log-from-saved" data-id="${escapeHtml(session.id)}">Ajouter au suivi</button><button class="text-button" data-action="export-saved" data-id="${escapeHtml(session.id)}">Exporter JSON</button><button class="text-button danger" data-action="delete" data-id="${escapeHtml(session.id)}">Supprimer</button></div></article>`).join('') : '<div class="empty"><strong>Pas encore de séance enregistrée.</strong><p>Créez votre premier programme et retrouvez-le ici.</p><button class="secondary" data-page="library">Explorer les exercices ↗</button></div>'}</div>`;
 }
 function detailModal() {
   const exercise = byId(state.detail);
@@ -343,13 +343,34 @@ function save() {
   if (input === null) return;
   const name = input.trim();
   if (!name || name.length > 80) return notify('Choisissez un nom de séance entre 1 et 80 caractères.');
-  if (!state.draft.id) state.draft.id = uid();
+  const current = state.sessions.find(item => item.id === state.draft.id);
+  if ((!current || current.name !== name) && state.sessions.some(item => item.name === name)) {
+    return notify('Une séance porte déjà ce nom. Choisissez un autre nom.');
+  }
+  if (!current || current.name !== name) state.draft.id = uid();
   state.draft.name = name;
   const session = structuredClone(state.draft);
   const index = state.sessions.findIndex(item => item.id === session.id);
   if (index >= 0) state.sessions[index] = session; else state.sessions.push(session);
+  warning = '';
   persist();
   notify(warning || 'Séance enregistrée dans ce navigateur.');
+}
+function renameSession(id) {
+  const session = state.sessions.find(item => item.id === id);
+  if (!session) return;
+  const input = prompt('Nouveau nom de la séance', session.name);
+  if (input === null) return;
+  const name = input.trim();
+  if (!name || name.length > 80) return notify('Choisissez un nom de séance entre 1 et 80 caractères.');
+  if (name !== session.name && state.sessions.some(item => item.name === name)) {
+    return notify('Une séance porte déjà ce nom. Choisissez un autre nom.');
+  }
+  session.name = name;
+  if (state.draft.id === id) state.draft.name = name;
+  warning = '';
+  persist();
+  notify(warning || 'Séance renommée.');
 }
 function downloadSession(session) {
   if (!session.name.trim()) return notify('Donnez un nom à votre séance avant de l’exporter.');
@@ -543,6 +564,7 @@ app.addEventListener('click', event => {
       if (state.draft.items.length && !confirm('Créer une nouvelle séance ? Les modifications non enregistrées de la séance actuelle seront perdues.')) break;
       state.draft = {id:null,name:'Ma séance',items:[]}; state.page = 'session'; persist(); render(); break;
     case 'save': save(); break;
+    case 'rename': renameSession(id); break;
     case 'export-draft': downloadSession(state.draft); break;
     case 'export-saved': {
       const session = state.sessions.find(item => item.id === id);
