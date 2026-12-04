@@ -312,3 +312,32 @@ footer{display:grid;gap:6px;line-height:1.5}
   .runner-screen .runner-page .runner-timing .stepper button{flex-basis:28px}
   .runner-screen .runner-page .runner-actions .primary{min-width:112px}
 }
+
+/* Mêmes lignes en effort et en repos : exercice terminé, chrono, exercice en cours, blocs suivants */
+.runner-screen .runner-page .runner-working>strong{display:block}
+.runner-screen .runner-page .runner-current{border:1px dashed #4a5a42;border-radius:10px;padding:6px 8px}
+.runner-screen .runner-page .runner-previous{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 16px;flex:none;width:100%;padding:6px 8px;animation:none}
+.runner-screen .runner-page .runner-previous-header{flex-direction:row;text-align:left;gap:10px}
+.runner-screen .runner-page .runner-previous-image{width:72px;height:48px;flex:none}
+.runner-screen .runner-timing-locked{visibility:hidden}
+.runner-screen .runner-page .runner-stage .runner-image{max-width:420px;max-height:40dvh}
+.runner-screen .runner-page .upcoming-empty{align-self:center;color:#8f9b8c;font-size:11px}
+.runner-screen .runner-page .runner-actions{gap:6px 16px}
+.runner-screen .runner-page .runner-actions .primary{min-width:170px;padding:14px 22px;font-size:16px}
+.runner-screen .runner-page .runner-actions .text-button{font-size:15px;font-weight:700;padding:10px 4px}
+@media(max-width:600px){
+  .runner-screen .runner-page .runner-previous-image{width:52px;height:36px}
+  .runner-screen .runner-page .runner-actions{flex-wrap:nowrap;gap:4px 8px}
+  .runner-screen .runner-page .runner-actions .primary{min-width:104px;padding:12px 12px;font-size:14px}
+  .runner-screen .runner-page .runner-actions .text-button{font-size:12px;padding:8px 2px;white-space:nowrap}
+}
+@media(max-height:760px){
+  .runner-screen .runner-page .runner-previous{min-height:64px}
+  .runner-screen .runner-page .runner-previous .runner-timing,.runner-screen .runner-page .runner-previous .runner-timing-locked{display:none}
+}
+@media(max-height:760px){
+  .runner-screen .runner-page .runner-header .eyebrow{display:none}
+  .runner-screen .runner-page .runner-stage .timer-ring{width:72px;height:72px}
+  .runner-screen .runner-page .runner-stage .timer-ring span{font-size:22px}
+  .runner-screen .runner-page .runner-stage .timer-ring small{display:none}
+}

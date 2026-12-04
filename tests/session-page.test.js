@@ -331,6 +331,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   click({action:'start'});
   now += 3000; interval();
   assert.match(app.innerHTML, /class="exercise-images runner-image alternating-images"/);
+  assert.match(app.innerHTML, /EXERCICE TERMINÉ[\s\S]*Aucun pour le moment[\s\S]*timer-ring[\s\S]*Blocs suivants/);
   assert.match(app.innerHTML, /class="upcoming-list" role="region" aria-label="Blocs suivants" tabindex="0"/);
   now += 20000; interval();
   assert.match(app.innerHTML, /Temps de repos/);
@@ -340,7 +341,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   assert.match(modal, /runner-previous-image[\s\S]*EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*Série 1 \/ 2/);
   assert.match(modal, /runner-previous[\s\S]*runner-timing[\s\S]*Réglages du bloc terminé[\s\S]*data-index="0"[\s\S]*<\/section><\/section><div class="timer-ring/);
   assert.doesNotMatch(modal, /Les réglages changent uniquement|Mettre en arrière-plan|<h3>Adapter/);
-  assert.doesNotMatch(modal, /Blocs suivants/);
+  assert.match(modal, /Blocs suivants/);
   now += 7500; interval();
   now += 3000; interval();
   now += 20000; interval();
