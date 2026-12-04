@@ -262,7 +262,7 @@ test('les temps ajustés pendant la séance ne changent que les prochaines étap
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
   click({action:'start'});
-  assert.match(app.innerHTML, /Adapter ce bloc/);
+  assert.match(app.innerHTML, /Réglages de ce bloc/);
   now += 5000;
   click({action:'adjust-runner', index:'0', field:'rest', delta:'10'});
   click({action:'adjust-runner', index:'0', field:'work', delta:'10'});
@@ -338,8 +338,8 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   assert.match(modal, /runner-previous[\s\S]*timer-ring[\s\S]*runner-next/);
   assert.match(modal, /À SUIVRE[\s\S]*runner-image[\s\S]*Muscle Ups[\s\S]*Série 2 \/ 2/);
   assert.match(modal, /runner-previous-image[\s\S]*EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*Série 1 \/ 2/);
-  assert.match(modal, /runner-previous[\s\S]*runner-timing[\s\S]*Adapter le bloc terminé[\s\S]*data-index="0"[\s\S]*<\/section><\/section><div class="timer-ring/);
-  assert.doesNotMatch(modal, /Les réglages changent uniquement/);
+  assert.match(modal, /runner-previous[\s\S]*runner-timing[\s\S]*Réglages du bloc terminé[\s\S]*data-index="0"[\s\S]*<\/section><\/section><div class="timer-ring/);
+  assert.doesNotMatch(modal, /Les réglages changent uniquement|Mettre en arrière-plan|<h3>Adapter/);
   assert.doesNotMatch(modal, /Blocs suivants/);
   now += 7500; interval();
   now += 3000; interval();
@@ -390,8 +390,8 @@ test('pendant le repos les réglages des deux blocs modifient seulement leurs pr
     ['work',0,'right',30],['work',0,'left',30],['rest',0,undefined,20],['work',1,undefined,40]
   ]);
   assert.equal(runner.items[0].sides, true);
-  assert.match(app.innerHTML, /Adapter le prochain bloc[\s\S]*data-index="1"/);
-  assert.match(app.innerHTML, /Adapter le bloc terminé[\s\S]*data-index="0"/);
+  assert.match(app.innerHTML, /Réglages du prochain bloc[\s\S]*data-index="1"/);
+  assert.match(app.innerHTML, /Réglages du bloc terminé[\s\S]*data-index="0"/);
   await import('../app.js?rest-both-controls-reload');
   click({action:'resume'});
   assert.match(app.innerHTML, /Temps de repos/);

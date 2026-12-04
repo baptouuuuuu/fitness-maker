@@ -268,3 +268,47 @@ footer{display:grid;gap:6px;line-height:1.5}
   .runner-page .runner-stage-rest .runner-image{height:clamp(220px,40vh,380px)}
   .runner-page .runner-stage-rest .runner-previous-image{width:80px;height:60px}
 }
+
+/* Écran de séance : tout tient dans la fenêtre, les commandes restent au même endroit */
+.runner-screen .runner-page{height:100dvh;min-height:0;overflow:hidden;justify-content:flex-start;gap:8px;padding:10px 16px}
+.runner-screen .runner-header,.runner-screen .runner-actions,.runner-screen .runner-progress{flex:none}
+.runner-screen .runner-page .runner-stage{display:flex;flex-direction:column;align-items:stretch;justify-content:center;flex:1 1 0;min-height:0;gap:6px;padding:8px;overflow:hidden}
+.runner-screen .runner-page .runner-stage .timer-ring{flex:none;width:clamp(84px,12vh,112px);height:clamp(84px,12vh,112px);margin:0 auto;border-width:5px}
+.runner-screen .runner-page .runner-stage .timer-ring span{font-size:clamp(22px,4vh,32px);letter-spacing:-1px}
+.runner-screen .runner-page .runner-stage .timer-ring small{font-size:8px;letter-spacing:1px;margin-top:2px}
+.runner-screen .runner-page .runner-current{display:flex;flex-direction:column;align-items:center;flex:1 1 0;min-height:0;margin:0;gap:3px}
+.runner-screen .runner-page .runner-stage .runner-image{flex:1 1 0;min-height:48px;width:100%;max-width:520px;height:auto}
+.runner-screen .runner-page .runner-current>*{flex:none}
+.runner-screen .runner-page .runner-current>.exercise-images{flex:1 1 0}
+.runner-screen .runner-page .runner-current strong{font-size:13px}
+.runner-screen .runner-page .runner-next{padding:6px 8px;border-radius:10px}
+.runner-screen .runner-page .runner-detail{padding:0;font-size:12px}
+.runner-screen .runner-page .runner-stage-rest .runner-previous{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 16px;flex:none;width:100%;padding:6px 8px}
+.runner-screen .runner-page .runner-stage-rest .runner-previous-header{flex-direction:row;text-align:left;gap:10px}
+.runner-screen .runner-page .runner-stage-rest .runner-previous-header>div:last-child{gap:1px}
+.runner-screen .runner-page .runner-stage-rest .runner-previous-image{width:72px;height:48px}
+.runner-screen .runner-page .runner-timing{width:auto;margin:2px 0 0}
+.runner-screen .runner-page .runner-previous .runner-timing{margin:0}
+.runner-screen .runner-page .runner-timing .item-fields{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px}
+.runner-screen .runner-page .runner-timing .item-fields label{gap:2px;font-size:9px;letter-spacing:.4px}
+.runner-screen .runner-page .runner-timing .item-fields .stepper{width:112px}
+.runner-screen .runner-page .runner-timing .stepper button{flex:0 0 32px;min-height:28px}
+.runner-screen .runner-page .runner-timing .stepper strong{font-size:13px}
+.runner-screen .runner-page .runner-timing .split-toggle{min-height:28px;font-size:16px}
+.runner-screen .runner-page .runner-actions{align-items:center;justify-content:center;gap:4px 14px}
+.runner-screen .runner-page .runner-actions .primary{min-width:140px}
+.runner-screen .runner-page .runner-progress{gap:2px;font-size:11px}
+.runner-screen .runner-page .runner-progress progress{height:8px}
+.runner-screen .runner-page .runner-upcoming{display:flex;align-items:center;gap:10px;flex:none}
+.runner-screen .runner-page .runner-upcoming h3{flex:none;width:64px;margin:0;font-size:11px;line-height:1.2}
+.runner-screen .runner-page .upcoming-list{flex:1;min-width:0;padding-bottom:0}
+.runner-screen .runner-page .upcoming-item{flex:0 0 100px;font-size:10px}
+.runner-screen .runner-page .upcoming-item>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.runner-screen .runner-page .upcoming-image{height:40px;margin-bottom:2px}
+@media(max-width:600px){
+  .runner-screen .runner-page{gap:6px;padding:6px 10px}
+  .runner-screen .runner-page .runner-stage-rest .runner-previous-image{width:60px;height:40px}
+  .runner-screen .runner-page .runner-timing .item-fields .stepper{width:100px}
+  .runner-screen .runner-page .runner-timing .stepper button{flex-basis:28px}
+  .runner-screen .runner-page .runner-actions .primary{min-width:112px}
+}
