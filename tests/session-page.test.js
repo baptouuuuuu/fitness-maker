@@ -316,10 +316,12 @@ test('préparation, côtés droite puis gauche et annonce du prochain exercice',
   click({page:'session'});
   assert.match(app.innerHTML, /EFFORT DROITE \(SEC\)/);
   assert.match(app.innerHTML, /EFFORT GAUCHE \(SEC\)/);
+  assert.match(app.innerHTML, /effort-with-sides[\s\S]*EFFORT DROITE \(SEC\)[\s\S]*data-action="toggle-sides" data-index="0" aria-pressed="true"[^>]*>Droite<br>gauche<\/button>/);
   click({action:'start'});
   assert.match(app.innerHTML, /Préparez-vous/);
   assert.match(app.innerHTML, /PREMIER EXERCICE/);
-  assert.match(app.innerHTML, /timer-ring rest counting"><span id="timer-display" role="timer">3<\/span>/);
+  assert.match(app.innerHTML, /effort-with-sides[\s\S]*data-action="toggle-runner-sides" data-index="0" aria-pressed="true"/);
+  assert.match(app.innerHTML, /timer-ring rest"><span id="timer-display" role="timer">00:03<\/span>/);
   now += 3000; interval();
   assert.match(app.innerHTML, /<strong class="runner-side">côté droit/);
   now += 20000; interval();
@@ -336,8 +338,9 @@ test('préparation, côtés droite puis gauche et annonce du prochain exercice',
   assert.doesNotMatch(app.innerHTML, /Blocs suivants/);
   now += 8000; interval();
   click({action:'toggle-sides', index:'0'});
-  assert.match(app.innerHTML, /<span id="timer-display" role="timer">2<\/span>/);
+  assert.match(app.innerHTML, /<span id="timer-display" role="timer">00:02<\/span>/);
   assert.equal(JSON.parse(stored).draft.items[0].sides, undefined);
+  assert.match(app.innerHTML, /data-action="toggle-sides" data-index="0" aria-pressed="false"[^>]*>Droite<br>gauche<\/button>/);
   assert.equal(JSON.parse(stored).runner.items[0].sides, true);
   await import('../app.js?sides-reload-test');
   click({page:'session'});
@@ -437,19 +440,23 @@ test('pendant le repos les réglages des deux blocs modifient seulement leurs pr
   assert.match(app.innerHTML, /00:40/);
 });
 
-test('le décompte reste affiché à chaque tick, y compris après reprise d’une séance', async t => {
+test('décompte vocal avant le repos et la reprise sans remplacer le chrono', async t => {
   const handlers = {};
   const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
-  const ring = {counting:false, classList:{toggle(name, on) { ring.counting = on; }}};
-  const display = {textContent:'', closest:() => ring};
+  const display = {textContent:''};
+  const spoken = [];
+  const synth = {speaking:false, pending:false, speak:utterance => spoken.push(utterance.text), cancel() {}};
+  class Utterance { constructor(text) { this.text = text; } }
   let now = 100000;
   let interval;
-  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Décompte', items:[
-    {exerciseId:'0001', sets:2, work:5, rest:5}
+  let stored = JSON.stringify({sound:true, draft:{id:null, name:'Décompte', items:[
+    {exerciseId:'repdb:isometric-split-squat', sets:1, work:5, workLeft:5, sides:true, rest:5},
+    {exerciseId:'0001', sets:1, work:5, rest:0}
   ]}});
   const globals = {
     document:{querySelector:selector => selector === '#app' ? app : selector === '#timer-display' ? display : null, addEventListener() {}},
-    window:{scrollTo() {}, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}, speechSynthesis:synth, SpeechSynthesisUtterance:Utterance},
+    SpeechSynthesisUtterance:Utterance,
     localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
     confirm:() => true, setInterval:handler => { interval = handler; return 1; }, clearInterval:() => {}
   };
@@ -466,20 +473,40 @@ test('le décompte reste affiché à chaque tick, y compris après reprise d’u
   click({action:'start'});
   for (const [advance, expected] of [[200,'3'],[1000,'2'],[1000,'1']]) {
     now += advance; interval();
-    assert.equal(display.textContent, expected);
-    assert.equal(ring.counting, true);
+    assert.equal(display.textContent, `00:0${expected}`);
+    assert.equal(spoken.at(-1), expected);
+    interval();
+    assert.equal(spoken.filter(text => text === expected).length, 1);
   }
-  now += 5800; interval();
+  now += 800; interval();
   now += 2000; interval();
-  assert.equal(display.textContent, '3');
+  now += 1000; interval();
+  now += 1000; interval();
+  assert.deepEqual(spoken.filter(text => /^[123]$/.test(text)), ['3','2','1']);
+  now += 1000; interval();
+  assert.equal(spoken.at(-1), 'Côté gauche');
+  for (const digit of ['3','2','1']) {
+    now += digit === '3' ? 2000 : 1000;
+    interval();
+    assert.equal(spoken.at(-1), digit);
+    assert.equal(display.textContent, `00:0${digit}`);
+  }
+  now += 1000; interval();
+  now += 2000; interval();
+  assert.equal(spoken.at(-1), '3');
+  assert.equal(display.textContent, '00:03');
   await import('../app.js?countdown-ticks-reload');
   click({action:'resume'});
   now += 1000; interval();
-  assert.equal(display.textContent, '2');
+  assert.equal(spoken.at(-1), '2');
+  assert.equal(display.textContent, '00:02');
   now += 1000; interval();
-  assert.equal(display.textContent, '1');
+  assert.equal(spoken.at(-1), '1');
+  assert.equal(display.textContent, '00:01');
   now += 1000; interval();
-  assert.equal(ring.counting, false);
+  assert.doesNotMatch(app.innerHTML, /class="timer-ring[^"]*counting/);
+  now += 2000; interval();
+  assert.notEqual(spoken.at(-1), '3');
 });
 
 test('droite et gauche modifiables pendant une séance existante et conservés au rechargement', async t => {
