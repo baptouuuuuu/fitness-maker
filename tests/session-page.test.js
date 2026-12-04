@@ -78,9 +78,11 @@ test('une séance en arrière-plan continue et survit au rechargement', async t 
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
   click({action:'start'});
+  assert.match(app.innerHTML, /<div class="content"><section class="runner runner-page"/);
+  assert.doesNotMatch(app.innerHTML, /runner-overlay|role="dialog"[^>]*runner-title/);
   click({action:'background-runner'});
   assert.match(app.innerHTML, /En arrière-plan/);
-  assert.doesNotMatch(app.innerHTML, /runner-overlay/);
+  assert.doesNotMatch(app.innerHTML, /runner-page/);
   now += 15000;
   interval();
   assert.equal(JSON.parse(stored).runner.running, true);
@@ -92,6 +94,12 @@ test('une séance en arrière-plan continue et survit au rechargement', async t 
   click({action:'resume'});
   assert.match(app.innerHTML, /Temps de repos/);
   assert.match(app.innerHTML, /00:08/);
+  click({page:'library'});
+  assert.doesNotMatch(app.innerHTML, /runner-page/);
+  assert.equal(JSON.parse(stored).runner.running, true);
+  click({page:'session'});
+  click({action:'resume'});
+  assert.match(app.innerHTML, /runner-page/);
   click({action:'background-runner'});
   now += 30000;
   interval();
@@ -317,7 +325,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   click({action:'start'});
   now += 23000; interval();
   assert.match(app.innerHTML, /Temps de repos/);
-  const modal = app.innerHTML.slice(app.innerHTML.indexOf('runner-overlay'));
+  const modal = app.innerHTML.slice(app.innerHTML.indexOf('runner-page'));
   assert.match(modal, /À SUIVRE[\s\S]*runner-image[\s\S]*Muscle Ups[\s\S]*Série 2 \/ 2/);
   assert.match(modal, /runner-previous-image[\s\S]*EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*Série 1 \/ 2/);
   assert.match(modal, /runner-previous[\s\S]*runner-timing[\s\S]*Adapter le bloc terminé[\s\S]*data-index="0"[\s\S]*<\/section><\/section><div class="timer-ring/);
@@ -329,7 +337,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   assert.match(app.innerHTML, /Temps de repos/);
   assert.match(app.innerHTML, /À SUIVRE/);
   assert.match(app.innerHTML, /3\/4 sit-up/);
-  const secondModal = app.innerHTML.slice(app.innerHTML.indexOf('runner-overlay'));
+  const secondModal = app.innerHTML.slice(app.innerHTML.indexOf('runner-page'));
   assert.match(secondModal, /EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*À SUIVRE[\s\S]*3\/4 sit-up/);
 });
 
