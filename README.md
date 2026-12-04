@@ -22,6 +22,8 @@ Une application statique pour composer et suivre des séances à son rythme.
 - Les séances et brouillons créés avant le changement de catalogue restent accessibles avec leurs exercices d'origine ; les anciens favoris restent stockés, mais ne figurent plus dans la bibliothèque RepDB.
 - Les anciens objectifs de répétitions restent conservés dans les séances et exports existants, mais ne sont plus affichés ni utilisés.
 
+- Pendant une séance en cours, ajustez l’effort et le repos du bloc actif avec les boutons dédiés : seuls les passages suivants de ce bloc sont modifiés, et ces réglages sont conservés avec la progression de la séance.
+
 Adaptez l'effort à vos capacités, arrêtez en cas de douleur et demandez conseil à un professionnel de santé si nécessaire.
 
 ## Démarrage local

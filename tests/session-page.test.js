@@ -226,3 +226,64 @@ test('alternance enregistrée, reprise et redémarrage indépendants du brouillo
   click({action:'load', id:JSON.parse(stored).sessions[0].id});
   assert.match(app.innerHTML, /aria-pressed="true">↻ &nbsp; Alterner/);
 });
+
+test('les temps ajustés pendant la séance ne changent que les prochaines étapes et sont conservés', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let now = 100000;
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Séance active', items:[
+    {exerciseId:'0001', sets:2, work:20, rest:10},
+    {exerciseId:'repdb:muscle-ups', sets:1, work:30, rest:0}
+  ]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
+    confirm:() => true, setInterval:() => 1, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  const originalNow = Date.now;
+  Date.now = () => now;
+  t.after(() => { Date.now = originalNow; });
+  await import('../app.js?runner-adjust-test');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'session'});
+  click({action:'start'});
+  assert.match(app.innerHTML, /Adapter les prochaines séries/);
+  now += 5000;
+  click({action:'adjust-runner', index:'0', field:'rest', delta:'10'});
+  click({action:'adjust-runner', index:'0', field:'work', delta:'10'});
+  let runner = JSON.parse(stored).runner;
+  assert.equal(runner.items[0].work, 30);
+  assert.equal(runner.items[0].rest, 20);
+  assert.equal(runner.items[1].work, 30);
+  assert.deepEqual(runner.timeline.map(phase => [phase.type,phase.itemIndex,phase.duration]), [
+    ['work',0,20],['rest',0,20],['work',0,30],['rest',0,20],['work',1,30]
+  ]);
+  assert.equal(runner.elapsed, 5);
+
+  await import('../app.js?runner-adjust-reload-test');
+  click({page:'session'});
+  click({action:'resume'});
+  assert.match(app.innerHTML, /00:15/);
+  runner = JSON.parse(stored).runner;
+  assert.equal(runner.items[0].work, 30);
+  assert.equal(runner.timeline[0].duration, 20);
+  click({action:'skip'});
+  click({action:'adjust-runner', index:'0', field:'rest', delta:'-10'});
+  click({action:'adjust-runner', index:'0', field:'rest', delta:'-10'});
+  runner = JSON.parse(stored).runner;
+  assert.equal(runner.items[0].rest, 0);
+  assert.deepEqual(runner.timeline.map(phase => [phase.type,phase.duration]), [
+    ['work',20],['rest',20],['work',30],['work',30]
+  ]);
+  await import('../app.js?runner-adjust-zero-rest-reload-test');
+  click({page:'session'});
+  click({action:'resume'});
+  assert.match(app.innerHTML, /Temps de repos/);
+  assert.match(app.innerHTML, /00:20/);
+});
