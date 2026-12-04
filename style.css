@@ -341,3 +341,23 @@ footer{display:grid;gap:6px;line-height:1.5}
   .runner-screen .runner-page .runner-stage .timer-ring span{font-size:22px}
   .runner-screen .runner-page .runner-stage .timer-ring small{display:none}
 }
+
+/* Noms tronqués, images sans fond blanc, blocs suivants en bas */
+.exercise-image,.exercise-image img,.card-image,.detail-images img{background:transparent}
+.exercise-image span{color:#b8c5b3}
+.runner-screen .runner-page .runner-previous{flex-wrap:nowrap;gap:4px 10px;justify-content:space-between}
+.runner-screen .runner-page .runner-previous-header{flex:1 1 0;min-width:0;justify-content:flex-start}
+.runner-screen .runner-page .runner-previous-header>div:last-child{min-width:0}
+.runner-screen .runner-page .runner-previous-header strong,.runner-screen .runner-page .runner-current>strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.runner-screen .runner-page .runner-previous .runner-timing,.runner-screen .runner-page .runner-previous .runner-timing-locked{flex:none}
+.runner-screen .runner-page .runner-stage .runner-image{width:auto;max-width:100%;aspect-ratio:1/1;align-self:center}
+.runner-screen .runner-page>.runner-upcoming{flex:none}
+@media(max-width:600px){
+  .runner-screen .runner-page .runner-previous .runner-timing .item-fields .stepper{width:84px}
+  .runner-screen .runner-page .runner-previous .runner-timing .stepper button{flex-basis:24px}
+}
+.log-line{flex-wrap:nowrap}
+.log-line>div:first-child{flex:1 1 0;min-width:0}
+.log-line>div:first-child strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-line .log-actions{flex:none;flex-wrap:nowrap;margin-top:0;gap:4px 10px}
+.log-line .log-actions .text-button{white-space:nowrap}
