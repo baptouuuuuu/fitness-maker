@@ -304,7 +304,8 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   let interval;
   let stored = JSON.stringify({sound:false, draft:{id:null, name:'Pauses', items:[
     {exerciseId:'repdb:muscle-ups', sets:2, work:20, rest:10},
-    {exerciseId:'0001', sets:1, work:30, rest:0}
+    {exerciseId:'0001', sets:1, work:30, rest:0},
+    {exerciseId:null, sets:1, work:30, rest:0}
   ]}});
   const globals = {
     document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
@@ -333,6 +334,13 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   assert.match(app.innerHTML, /class="exercise-images runner-image alternating-images"/);
   assert.match(app.innerHTML, /EXERCICE TERMINÉ[\s\S]*Aucun pour le moment[\s\S]*timer-ring[\s\S]*Blocs suivants/);
   assert.match(app.innerHTML, /class="upcoming-list" role="region" aria-label="Blocs suivants" tabindex="0"/);
+  assert.match(app.innerHTML, /<button type="button" class="upcoming-item" data-action="detail" data-id="0001" aria-label="Voir 3\/4 sit-up"><div class="exercise-images upcoming-image/);
+  assert.match(app.innerHTML, /<div class="upcoming-item upcoming-timer">Chrono libre<\/div>/);
+  click({action:'detail', id:'0001'});
+  assert.match(app.innerHTML, /<h2 id="detail-title">3\/4 sit-up<\/h2>/);
+  assert.match(app.innerHTML, /Le chronomètre continue pendant la consultation/);
+  click({action:'close-detail'});
+  assert.match(app.innerHTML, /class="upcoming-item" data-action="detail" data-id="0001"/);
   now += 20000; interval();
   assert.match(app.innerHTML, /Temps de repos/);
   const modal = app.innerHTML.slice(app.innerHTML.indexOf('runner-page'));
