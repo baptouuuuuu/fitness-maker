@@ -241,24 +241,26 @@ test('détection des mouvements unilatéraux', () => {
     assert.ok(!isUnilateral(exerciseById(id)), id);
   }
 });
-test('chronologie : migration des anciens côtés vers un effort unique', () => {
+test('chronologie Split : deux efforts, migration et import', () => {
   const items = [{exerciseId:'a',sets:2,work:10,workLeft:15,sides:true,rest:5},{exerciseId:'b',sets:1,work:20,rest:0}];
   assert.deepEqual(makeTimeline(items, false, 3).map(p => [p.type,p.itemIndex,p.set,p.side,p.duration]), [
-    ['prepare',0,1,undefined,3],['work',0,1,undefined,25],['rest',0,1,undefined,5],
-    ['work',0,2,undefined,25],['rest',0,2,undefined,5],['work',1,1,undefined,20]
+    ['prepare',0,1,undefined,3],['work',0,1,'right',10],['work',0,1,'left',15],['rest',0,1,undefined,5],
+    ['work',0,2,'right',10],['work',0,2,'left',15],['rest',0,2,undefined,5],['work',1,1,undefined,20]
   ]);
   assert.deepEqual(makeTimeline([], false, 3), []);
   assert.ok(validateItem(items[0]));
   assert.ok(!validateItem({...items[0],workLeft:4}));
   assert.ok(!validateItem({...items[0],workLeft:undefined}));
   const session = {name:'Côtés',items:items.map((item, i) => ({...item,exerciseId:i ? '0001' : 'repdb:side-plank'}))};
-  assert.deepEqual(importSession(exportSession(session), exerciseById).items[0], {exerciseId:'repdb:side-plank',sets:2,work:25,rest:5,halfway:true});
+  assert.deepEqual(importSession(exportSession(session), exerciseById).items[0], {exerciseId:'repdb:side-plank',sets:2,work:10,rest:5,sides:true,workLeft:15});
   assert.ok(!validateItem({...items[1],halfway:'oui'}));
-  assert.equal(importSession(JSON.stringify({format:'fitness-maker-session',version:1,...session}), exerciseById).items[0].work, 25);
+  const legacy = {...items[1],exerciseId:'0001',work:21,halfway:true};
+  assert.deepEqual(importSession(JSON.stringify({format:'fitness-maker-session',version:1,name:'Ancien',items:[legacy]}), exerciseById).items[0], {exerciseId:'0001',sets:1,work:11,rest:0,sides:true,workLeft:10});
+  assert.deepEqual(makeTimeline([{...legacy,work:5}]).map(p => p.duration), [5,5]);
 });
 test('générateur : durée exacte conservée avec les exercices unilatéraux', () => {
   const filters = {search:'single', equipmentGroups:EQUIPMENT_FILTERS.map(([id]) => id)};
   const items = generateSession(exercises, 20, filters);
-  assert.ok(items.every(item => item.halfway && validateItem(item)));
+  assert.ok(items.every(item => item.sides && validateItem(item)));
   assert.equal(makeTimeline(items).reduce((sum, phase) => sum + phase.duration, 0), 20 * 60);
 });

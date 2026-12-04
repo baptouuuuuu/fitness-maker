@@ -81,7 +81,7 @@ export function validGenerationFilters(filters) {
 }
 
 function generatedItem(exercise, sets, work) {
-  return {exerciseId:exercise.id, sets, work, rest:20, ...(isUnilateral(exercise) ? {halfway:true} : {})};
+  return cleanItem({exerciseId:exercise.id, sets, work, rest:20, halfway:isUnilateral(exercise)});
 }
 
 export function generateSession(exercises, minutes, filters = {}) {
@@ -118,7 +118,15 @@ export function validateItem(item) {
   return item && (item.exerciseId === null || typeof item.exerciseId === 'string') && Number.isInteger(item.work) && item.work >= 5 && item.work <= (item.sides ? 600 : MAX_WORK) && Number.isInteger(item.rest) && item.rest >= 0 && item.rest <= 300 && Number.isInteger(item.sets) && item.sets >= 1 && item.sets <= MAX_SETS && (item.reps === undefined || (Number.isInteger(item.reps) && item.reps >= 0 && item.reps <= 999)) && (item.halfway === undefined || typeof item.halfway === 'boolean') && (item.sides === undefined || typeof item.sides === 'boolean') && (!item.sides || (Number.isInteger(item.workLeft) && item.workLeft >= 5 && item.workLeft <= 600));
 }
 
-export const cleanItem = ({exerciseId, sets, reps, work, rest, sides, workLeft, halfway}) => ({exerciseId, sets, ...(reps === undefined ? {} : {reps}), work:work + (sides ? workLeft : 0), rest, ...(halfway || sides ? {halfway:true} : {})});
+export const cleanItem = ({exerciseId, sets, reps, work, rest, sides, workLeft, halfway}) => {
+  const base = {exerciseId, sets, ...(reps === undefined ? {} : {reps}), work, rest};
+  if (sides) return {...base, sides:true, workLeft};
+  if (halfway) {
+    const first = Math.max(5, Math.ceil(work / 2));
+    return {...base, work:first, sides:true, workLeft:Math.max(5, work - first)};
+  }
+  return base;
+};
 
 export function exportSession(session) {
   return JSON.stringify({format:'fitness-maker-session', version:1, name:session.name, items:session.items.map(cleanItem), ...(session.alternate === true ? {alternate:true} : {}), ...(validGenerationFilters(session.generationFilters) ? {generationFilters:session.generationFilters} : {})}, null, 2);
@@ -142,7 +150,9 @@ export function importSession(text, exerciseById) {
 export function makeTimeline(items, alternate = false, countdown = 0) {
   const timeline = [];
   const addSet = (item, index, set) => {
-    timeline.push({ type:'work', exerciseId:item.exerciseId, itemIndex:index, duration:item.work + (item.sides ? item.workLeft : 0), set, sets:item.sets });
+    const normalized = cleanItem(item);
+    timeline.push({ type:'work', exerciseId:item.exerciseId, itemIndex:index, duration:normalized.work, set, sets:item.sets, ...(normalized.sides ? {side:'right'} : {}) });
+    if (normalized.sides) timeline.push({ type:'work', exerciseId:item.exerciseId, itemIndex:index, duration:normalized.workLeft, set, sets:item.sets, side:'left' });
     if (item.rest) timeline.push({ type:'rest', exerciseId:item.exerciseId, itemIndex:index, duration:item.rest, set, sets:item.sets });
   };
   if (alternate) {

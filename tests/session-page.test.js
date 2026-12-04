@@ -361,7 +361,7 @@ test('pendant le repos les réglages des deux blocs modifient seulement leurs pr
   now += 25000;
   click({action:'adjust-runner', index:'0', field:'work', delta:'10'});
   click({action:'adjust-runner', index:'0', field:'rest', delta:'10'});
-  click({action:'toggle-runner-halfway', index:'0'});
+  click({action:'toggle-runner-split', index:'0'});
   click({action:'adjust-runner', index:'1', field:'work', delta:'10'});
   click({action:'adjust-runner', index:'1', field:'rest', delta:'10'});
   const runner = JSON.parse(stored).runner;
@@ -369,9 +369,9 @@ test('pendant le repos les réglages des deux blocs modifient seulement leurs pr
   assert.deepEqual(runner.timeline.map(p => [p.type,p.itemIndex,p.side,p.duration]), [
     ['prepare',0,undefined,3],['work',0,undefined,20],['rest',0,undefined,10],
     ['work',1,undefined,40],['rest',1,undefined,20],
-    ['work',0,undefined,30],['rest',0,undefined,20],['work',1,undefined,40]
+    ['work',0,'right',15],['work',0,'left',15],['rest',0,undefined,20],['work',1,undefined,40]
   ]);
-  assert.equal(runner.items[0].halfway, true);
+  assert.equal(runner.items[0].sides, true);
   assert.match(app.innerHTML, /Adapter le prochain bloc[\s\S]*data-index="1"/);
   assert.match(app.innerHTML, /Adapter le bloc terminé[\s\S]*data-index="0"/);
   await import('../app.js?rest-both-controls-reload');
@@ -443,87 +443,22 @@ test('décompte vocal avant le repos et la reprise sans remplacer le chrono', as
   now += 1000; interval();
   assert.doesNotMatch(app.innerHTML, /class="timer-ring[^"]*counting/);
   now += 2000; interval();
-  assert.notEqual(spoken.at(-1), '3');
+  assert.equal(spoken.at(-1), '3');
 });
 
-test('annonce à mi-temps : effort continu, activation, reprise et chrono libre', async t => {
+test('Split : deux chronos réglables, décomptes et reprise', async t => {
   const handlers = {};
   const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  const display = {textContent:''};
   const spoken = [];
   const synth = {speaking:false, pending:false, speak:utterance => spoken.push(utterance.text), cancel() {}};
   class Utterance { constructor(text) { this.text = text; } }
-  let now = 100000;
-  let interval;
-  let stored = JSON.stringify({sound:true, draft:{id:null, name:'Mi-temps', items:[
-    {exerciseId:'0001', sets:2, work:9, rest:5},
-    {exerciseId:null, sets:1, work:10, rest:0, halfway:true}
+  let now = 100000, interval;
+  let stored = JSON.stringify({sound:true, draft:{id:null,name:'Split',items:[
+    {exerciseId:null,sets:2,work:20,rest:5}
   ]}});
   const globals = {
-    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
-    window:{scrollTo() {}, addEventListener() {}, speechSynthesis:synth, SpeechSynthesisUtterance:Utterance},
-    SpeechSynthesisUtterance:Utterance,
-    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
-    confirm:() => true, setInterval:handler => { interval = handler; return 1; }, clearInterval:() => {}
-  };
-  for (const [key,value] of Object.entries(globals)) {
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
-    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
-    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
-  }
-  const originalNow = Date.now;
-  Date.now = () => now;
-  t.after(() => { Date.now = originalNow; });
-  await import('../app.js?halfway-test');
-  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
-  click({page:'session'});
-  assert.match(app.innerHTML, /data-action="toggle-halfway" data-index="1" aria-pressed="true"/);
-  click({action:'start'});
-  now += 3000; interval();
-  now += 2000; interval();
-  click({action:'toggle-runner-halfway', index:'0'});
-  now += 2499; interval();
-  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 0);
-  now += 1; interval(); interval();
-  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 1);
-  assert.deepEqual(JSON.parse(stored).runner.timeline.map(p => [p.type,p.duration]), [
-    ['prepare',3],['work',9],['rest',5],['work',9],['rest',5],['work',10]
-  ]);
-  assert.equal(JSON.parse(stored).draft.items[0].halfway, undefined);
-  click({action:'pause'});
-  now += 10000;
-  click({action:'pause'});
-  interval();
-  await import('../app.js?halfway-reload');
-  click({action:'resume'});
-  interval();
-  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 1);
-  click({action:'skip'});
-  click({action:'skip'});
-  now += 5000; interval();
-  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 2);
-  click({action:'toggle-runner-halfway', index:'0'});
-  click({action:'toggle-runner-halfway', index:'0'});
-  interval();
-  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 2);
-  click({action:'skip'});
-  click({action:'skip'});
-  now += 5000; interval();
-  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 3);
-});
-
-test('annonce désactivée avant la mi-temps ou son coupé', async t => {
-  const handlers = {};
-  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
-  const spoken = [];
-  const synth = {speaking:false, pending:false, speak:utterance => spoken.push(utterance.text), cancel() {}};
-  class Utterance { constructor(text) { this.text = text; } }
-  let now = 100000;
-  let interval;
-  let stored = JSON.stringify({sound:true, draft:{id:null,name:'Silence',items:[
-    {exerciseId:null,sets:3,work:10,rest:5,halfway:true}
-  ]}});
-  const globals = {
-    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    document:{querySelector:selector => selector === '#app' ? app : selector === '#timer-display' ? display : null, addEventListener() {}},
     window:{scrollTo() {}, addEventListener() {}, speechSynthesis:synth, SpeechSynthesisUtterance:Utterance},
     SpeechSynthesisUtterance:Utterance,
     localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key,value) { if (key === STORAGE_KEY) stored = value; }},
@@ -537,22 +472,79 @@ test('annonce désactivée avant la mi-temps ou son coupé', async t => {
   const originalNow = Date.now;
   Date.now = () => now;
   t.after(() => { Date.now = originalNow; });
-  await import('../app.js?halfway-disabled');
+  await import('../app.js?split-timers');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'session'});
+  click({action:'toggle-split',index:'0'});
+  click({action:'adjust',index:'0',field:'workLeft',delta:'10'});
+  assert.match(app.innerHTML, /EFFORT 1 \(SEC\)/);
+  assert.match(app.innerHTML, /EFFORT 2 \(SEC\)/);
+  assert.equal(JSON.parse(stored).draft.items[0].workLeft, 20);
+  click({action:'start'});
+  now += 3000; interval();
+  assert.match(app.innerHTML, /Effort 1 \/ 2/);
+  for (const [ms, digit] of [[7000,'3'],[1000,'2'],[1000,'1']]) {
+    now += ms; interval();
+    assert.equal(spoken.at(-1), digit);
+  }
+  now += 1000; interval();
+  assert.match(app.innerHTML, /Effort 2 \/ 2/);
+  assert.match(app.innerHTML, /00:20/);
+  assert.match(spoken.at(-1), /Deuxième effort/);
+  click({action:'pause'});
+  now += 10000;
+  await import('../app.js?split-timers-reload');
+  click({action:'resume'});
+  assert.match(app.innerHTML, /Effort 2 \/ 2/);
+  for (const [ms, digit] of [[17000,'3'],[1000,'2'],[1000,'1']]) {
+    now += ms; interval();
+    assert.equal(spoken.at(-1), digit);
+  }
+  now += 1000; interval();
+  assert.match(app.innerHTML, /Temps de repos/);
+  assert.deepEqual(JSON.parse(stored).runner.timeline.map(p => [p.type,p.duration]), [
+    ['prepare',3],['work',10],['work',20],['rest',5],['work',10],['work',20]
+  ]);
+});
+
+test('Split pendant un effort : préserver le chrono actif et mettre à jour la suite', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let now = 100000;
+  let stored = JSON.stringify({sound:false,draft:{id:null,name:'Circuit',items:[
+    {exerciseId:null,sets:2,work:20,rest:5}
+  ]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key,value) { if (key === STORAGE_KEY) stored = value; }},
+    confirm:() => true, setInterval:() => 1, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  const originalNow = Date.now;
+  Date.now = () => now;
+  t.after(() => { Date.now = originalNow; });
+  await import('../app.js?split-active');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({action:'start'});
-  now += 4000; interval();
-  click({action:'toggle-runner-halfway',index:'0'});
-  now += 5000; interval();
-  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 0);
-  click({action:'toggle-runner-halfway',index:'0'});
-  interval();
-  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 0);
+  now += 8000;
+  click({action:'toggle-runner-split',index:'0'});
+  let runner = JSON.parse(stored).runner;
+  assert.deepEqual(runner.timeline.map(p => [p.type,p.duration]), [['prepare',3],['work',20],['rest',5],['work',10],['work',10]]);
+  assert.equal(runner.elapsed, 8);
   click({action:'skip'});
   click({action:'skip'});
-  click({action:'sound'});
-  now += 5000; interval();
-  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 0);
-  assert.equal(JSON.parse(stored).runner.items[0].halfway, true);
+  click({action:'adjust-runner',index:'0',field:'workLeft',delta:'10'});
+  runner = JSON.parse(stored).runner;
+  assert.deepEqual(runner.timeline.slice(-2).map(p => p.duration), [10,20]);
+  click({action:'toggle-runner-split',index:'0'});
+  runner = JSON.parse(stored).runner;
+  assert.deepEqual(runner.timeline.slice(-1).map(p => p.duration), [10]);
+  assert.equal(JSON.parse(stored).draft.items[0].work, 20);
 });
 
 test('migration de séance active : conservation du temps et des étapes modifiées', async t => {
@@ -587,7 +579,7 @@ test('migration de séance active : conservation du temps et des étapes modifi�
   click({action:'resume'});
   assert.match(app.innerHTML, /id="timer-display" role="timer">00:25/);
   const runner = JSON.parse(stored).runner;
-  assert.deepEqual(runner.timeline.map(p => [p.type,p.duration]), [['prepare',3],['work',50],['rest',10],['work',60]]);
-  assert.deepEqual(runner.items[0], {exerciseId:'0001',sets:2,work:60,rest:10,halfway:true});
-  assert.equal(JSON.parse(stored).draft.items[0].work, 50);
+  assert.deepEqual(runner.timeline.map(p => [p.type,p.duration]), [['prepare',3],['work',20],['work',30],['rest',10],['work',25],['work',35]]);
+  assert.deepEqual(runner.items[0], {exerciseId:'0001',sets:2,work:25,rest:10,sides:true,workLeft:35});
+  assert.equal(JSON.parse(stored).draft.items[0].work, 20);
 });

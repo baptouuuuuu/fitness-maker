@@ -24,13 +24,7 @@ function restoreRunner(savedRunner) {
   if (!savedRunner || !validItems(savedRunner.items) || !Number.isFinite(savedRunner.elapsed) || savedRunner.elapsed < 0) return null;
   const items = savedRunner.items.map(cleanItem);
   const alternate = savedRunner.alternate === true;
-  const timeline = validRunnerTimeline(savedRunner.timeline, items, alternate) ? savedRunner.timeline.reduce((result, original) => {
-    const {side, ...phase} = original;
-    const previous = result.at(-1);
-    if (side === 'left' && previous?.type === 'work' && phase.type === 'work' && previous.itemIndex === phase.itemIndex && previous.set === phase.set) previous.duration += phase.duration;
-    else result.push(phase);
-    return result;
-  }, []) : buildTimeline(items, alternate);
+  const timeline = validRunnerTimeline(savedRunner.timeline, items, alternate) ? savedRunner.timeline : buildTimeline(items, alternate);
   const total = timeline.reduce((sum, phase) => sum + phase.duration, 0);
   if (!timeline.length) return null;
   const running = savedRunner.running === true && Number.isFinite(savedRunner.savedAt);
@@ -140,8 +134,8 @@ function itemField(index, field, label, value, min, max, increment) {
   return `<label>${label}<span class="stepper"><button type="button" data-action="adjust" data-index="${index}" data-field="${field}" data-delta="-${increment}" aria-label="Diminuer ${label.toLowerCase()}" ${value <= min ? 'disabled' : ''}>−</button><input type="number" min="${min}" max="${max}" step="1" data-item="${index}" data-field="${field}" value="${value}" aria-label="${label}"><button type="button" data-action="adjust" data-index="${index}" data-field="${field}" data-delta="${increment}" aria-label="Augmenter ${label.toLowerCase()}" ${value >= max ? 'disabled' : ''}>+</button></span></label>`;
 }
 function effortFields(item, index, field, action) {
-  const toggle = `<button type="button" class="halfway-toggle" data-action="${action}" data-index="${index}" aria-pressed="${item.halfway === true}" aria-label="${item.halfway ? 'Désactiver' : 'Activer'} l’annonce à mi-temps : ${escapeHtml(itemName(item))}">Mi-temps</button>`;
-  return `<div class="effort-with-halfway">${field('work','EFFORT (SEC)',5,MAX_WORK)}${toggle}</div>`;
+  const toggle = `<button type="button" class="split-toggle" data-action="${action}" data-index="${index}" aria-pressed="${item.sides === true}" aria-label="${item.sides ? 'Désactiver' : 'Activer'} Split : ${escapeHtml(itemName(item))}">Split</button>`;
+  return `<div class="effort-with-split">${field('work',item.sides ? 'EFFORT 1 (SEC)' : 'EFFORT (SEC)',5,item.sides ? 600 : MAX_WORK)}${toggle}</div>${item.sides ? field('workLeft','EFFORT 2 (SEC)',5,600) : ''}`;
 }
 function exerciseImage(exercise, className) {
   const images = exercise.images || [];
@@ -168,7 +162,7 @@ function sessionPage() {
   const pendingTotal = pending ? pending.timeline.reduce((sum, phase) => sum + phase.duration, 0) : 0;
   const pendingElapsed = pending ? Math.min(pendingTotal, pending.elapsed + (pending.paused ? 0 : (Date.now() - pending.startedAt) / 1000)) : 0;
   const pendingDone = pending && pendingElapsed >= pendingTotal;
-  return `<div class="heading-row"><h1>Ma <em>séance.</em></h1></div><section class="session-layout"><div><div class="section-heading session-title"><h2>Détails de la séance <span class="count">${items.length}</span></h2><div class="session-heading-actions"><button class="secondary danger clear-session-button" data-action="clear-all" ${items.length ? '' : 'disabled'}>Tout supprimer</button><div class="session-add"><button class="secondary session-add-button" data-action="add-timer">＋ Chrono libre</button><button class="secondary session-add-button" data-page="library">＋ Ajouter des exercices</button></div></div></div>${items.length ? items.map((item,index) => {const e=byId(item.exerciseId); const name=escapeHtml(itemName(item)); const field = (key,label,min,max) => itemField(index,key,label,item[key],min,max,10); return `<article class="session-item ${e ? '' : 'timer-item'}"><div class="item-heading"><div class="item-number">${String(index+1).padStart(2,'0')}</div>${e ? exerciseImage(e,'item-image') : ''}<div class="item-title">${e ? `<div class="card-kicker">${e.category} · ${e.equipment}</div>` : ''}<h3>${name}</h3></div><div class="item-buttons"><button data-action="move-up" data-index="${index}" aria-label="Monter ${name}" ${index === 0 ? 'disabled' : ''}>↑</button><button data-action="move-down" data-index="${index}" aria-label="Descendre ${name}" ${index === items.length-1 ? 'disabled' : ''}>↓</button><button class="remove-item" data-action="remove" data-index="${index}" aria-label="Retirer ${name}">×</button></div></div><div class="item-main">${e ? `<div class="item-replacements"><button class="secondary replace-button" data-action="replace" data-index="${index}">↺ Remplacer cet exercice</button>${replacementsAvailable ? `<button class="primary replace-button" data-action="replace-auto" data-index="${index}">✦ Remplacement automatique</button>` : ''}</div>` : ''}<div class="item-fields">${itemField(index,'sets','SÉRIES',item.sets,1,MAX_SETS,1)}${effortFields(item,index,field,'toggle-halfway')}${itemField(index,'rest','REPOS (SEC)',item.rest,0,300,10)}</div></div></article>`;}).join('') : '<div class="empty"><strong>Ajoutez un exercice ou un chrono libre.</strong></div>'}</div><aside class="session-aside">${pending ? `<section class="panel launch-panel"><h2>Une séance en cours</h2><p>${pendingDone ? 'Terminée' : pending.paused ? 'En pause' : 'En arrière-plan'}</p><div class="session-stats"><span><strong id="pending-remaining">${formatTime(pendingTotal - pendingElapsed)}</strong> temps restant</span><span><strong>${formatTime(pendingTotal)}</strong> temps total</span></div><button class="primary full" data-action="resume">▶ &nbsp; ${pendingDone ? 'Voir la séance terminée' : pending.paused ? 'Reprendre' : 'Ouvrir la séance'}</button><button class="secondary full" data-action="restart-runner">↻ &nbsp; Redémarrer</button><button class="secondary danger full" data-action="delete-runner">Supprimer la progression</button></section>` : '<section class="panel launch-panel"><h2>Une séance en cours</h2><p>Aucune séance en cours.</p></section>'}<section class="panel launch-panel"><h2>Nouvelle séance</h2><div class="session-stats"><span><strong>${formatTime(total)}</strong> temps total</span><span><strong>${items.length}</strong> bloc${items.length > 1 ? 's' : ''}</span><span><strong>${sets}</strong> série${sets > 1 ? 's' : ''}</span></div><button class="secondary full alternate-toggle" data-action="toggle-alternate" aria-pressed="${state.draft.alternate === true}">↻ &nbsp; Alterner les exercices : ${state.draft.alternate === true ? 'activé' : 'désactivé'}</button><p>Une série de chaque bloc à tour de rôle, chrono libre compris.</p><button class="primary full" data-action="start" ${items.length ? '' : 'disabled'}>▶ &nbsp; Démarrer</button><div class="session-utility-actions"><button class="secondary full" data-action="save" ${items.length ? '' : 'disabled'}>♡ &nbsp; Enregistrer</button><button class="secondary full" data-action="export-draft" ${items.length ? '' : 'disabled'}>Exporter JSON</button></div></section></aside></section>`;
+  return `<div class="heading-row"><h1>Ma <em>séance.</em></h1></div><section class="session-layout"><div><div class="section-heading session-title"><h2>Détails de la séance <span class="count">${items.length}</span></h2><div class="session-heading-actions"><button class="secondary danger clear-session-button" data-action="clear-all" ${items.length ? '' : 'disabled'}>Tout supprimer</button><div class="session-add"><button class="secondary session-add-button" data-action="add-timer">＋ Chrono libre</button><button class="secondary session-add-button" data-page="library">＋ Ajouter des exercices</button></div></div></div>${items.length ? items.map((item,index) => {const e=byId(item.exerciseId); const name=escapeHtml(itemName(item)); const field = (key,label,min,max) => itemField(index,key,label,item[key],min,max,10); return `<article class="session-item ${e ? '' : 'timer-item'}"><div class="item-heading"><div class="item-number">${String(index+1).padStart(2,'0')}</div>${e ? exerciseImage(e,'item-image') : ''}<div class="item-title">${e ? `<div class="card-kicker">${e.category} · ${e.equipment}</div>` : ''}<h3>${name}</h3></div><div class="item-buttons"><button data-action="move-up" data-index="${index}" aria-label="Monter ${name}" ${index === 0 ? 'disabled' : ''}>↑</button><button data-action="move-down" data-index="${index}" aria-label="Descendre ${name}" ${index === items.length-1 ? 'disabled' : ''}>↓</button><button class="remove-item" data-action="remove" data-index="${index}" aria-label="Retirer ${name}">×</button></div></div><div class="item-main">${e ? `<div class="item-replacements"><button class="secondary replace-button" data-action="replace" data-index="${index}">↺ Remplacer cet exercice</button>${replacementsAvailable ? `<button class="primary replace-button" data-action="replace-auto" data-index="${index}">✦ Remplacement automatique</button>` : ''}</div>` : ''}<div class="item-fields">${itemField(index,'sets','SÉRIES',item.sets,1,MAX_SETS,1)}${effortFields(item,index,field,'toggle-split')}${itemField(index,'rest','REPOS (SEC)',item.rest,0,300,10)}</div></div></article>`;}).join('') : '<div class="empty"><strong>Ajoutez un exercice ou un chrono libre.</strong></div>'}</div><aside class="session-aside">${pending ? `<section class="panel launch-panel"><h2>Une séance en cours</h2><p>${pendingDone ? 'Terminée' : pending.paused ? 'En pause' : 'En arrière-plan'}</p><div class="session-stats"><span><strong id="pending-remaining">${formatTime(pendingTotal - pendingElapsed)}</strong> temps restant</span><span><strong>${formatTime(pendingTotal)}</strong> temps total</span></div><button class="primary full" data-action="resume">▶ &nbsp; ${pendingDone ? 'Voir la séance terminée' : pending.paused ? 'Reprendre' : 'Ouvrir la séance'}</button><button class="secondary full" data-action="restart-runner">↻ &nbsp; Redémarrer</button><button class="secondary danger full" data-action="delete-runner">Supprimer la progression</button></section>` : '<section class="panel launch-panel"><h2>Une séance en cours</h2><p>Aucune séance en cours.</p></section>'}<section class="panel launch-panel"><h2>Nouvelle séance</h2><div class="session-stats"><span><strong>${formatTime(total)}</strong> temps total</span><span><strong>${items.length}</strong> bloc${items.length > 1 ? 's' : ''}</span><span><strong>${sets}</strong> série${sets > 1 ? 's' : ''}</span></div><button class="secondary full alternate-toggle" data-action="toggle-alternate" aria-pressed="${state.draft.alternate === true}">↻ &nbsp; Alterner les exercices : ${state.draft.alternate === true ? 'activé' : 'désactivé'}</button><p>Une série de chaque bloc à tour de rôle, chrono libre compris.</p><button class="primary full" data-action="start" ${items.length ? '' : 'disabled'}>▶ &nbsp; Démarrer</button><div class="session-utility-actions"><button class="secondary full" data-action="save" ${items.length ? '' : 'disabled'}>♡ &nbsp; Enregistrer</button><button class="secondary full" data-action="export-draft" ${items.length ? '' : 'disabled'}>Exporter JSON</button></div></section></aside></section>`;
 }
 function generatorForm() {
   return `<form class="panel generator" id="generator"><div class="eyebrow muted">VOTRE SÉANCE SUR MESURE</div><h2>Générer une séance ✦</h2><p>Choisissez une durée, repos compris, et filtrez les exercices. Adaptez la séance à votre niveau.</p><div class="generator-fields"><label>Durée totale (minutes)<input id="generator-minutes" type="number" min="5" max="120" step="1" required value="${escapeHtml(state.generatorMinutes)}"></label></div>${filtersUI(state.generatorFilters, 'generator')}<button class="primary" type="submit">Générer ma séance ↗</button></form>`;
@@ -187,7 +181,7 @@ function runnerTimingControls(runner, index, title) {
   const item = runner.items[index];
   const name = escapeHtml(itemName(item));
   const field = (fieldName,label,min,max) => `<label>${label}<span class="stepper"><button type="button" data-action="adjust-runner" data-index="${index}" data-field="${fieldName}" data-delta="-10" aria-label="Diminuer ${label.toLowerCase()} : ${name}" ${item[fieldName] <= min ? 'disabled' : ''}>−</button><strong>${item[fieldName]}</strong><button type="button" data-action="adjust-runner" data-index="${index}" data-field="${fieldName}" data-delta="10" aria-label="Augmenter ${label.toLowerCase()} : ${name}" ${item[fieldName] >= max ? 'disabled' : ''}>+</button></span></label>`;
-  return `<section class="runner-timing"><h3>${title}</h3><div class="item-fields">${effortFields(item,index,field,'toggle-runner-halfway')}${field('rest','REPOS (SEC)',0,300)}</div></section>`;
+  return `<section class="runner-timing"><h3>${title}</h3><div class="item-fields">${effortFields(item,index,field,'toggle-runner-split')}${field('rest','REPOS (SEC)',0,300)}</div></section>`;
 }
 function runnerModal() {
   const runner = state.runner;
@@ -203,7 +197,7 @@ function runnerModal() {
   const nextLabel = phase?.type === 'prepare' ? 'PREMIER EXERCICE' : 'À SUIVRE';
   const title = done ? 'Bravo, vous l’avez fait !' : working ? escapeHtml(itemName(phase)) : phase.type === 'prepare' ? 'Préparez-vous' : 'Temps de repos';
   const eyebrow = done ? 'SÉANCE TERMINÉE' : working ? 'C’EST À VOUS' : phase.type === 'prepare' ? 'ON SE PRÉPARE' : 'REPRENEZ VOTRE SOUFFLE';
-  const setsLine = done || phase.type === 'prepare' ? '' : `<div class="runner-sets">${working ? `Série <strong>${phase.set} / ${phase.sets}</strong>` : `Séries terminées <strong>${phase.set} / ${phase.sets}</strong>`}</div>`;
+  const setsLine = done || phase.type === 'prepare' ? '' : `<div class="runner-sets">${working ? `Série <strong>${phase.set} / ${phase.sets}</strong>${phase.side ? ` · Effort ${phase.side === 'right' ? '1' : '2'} / 2` : ''}` : `Séries terminées <strong>${phase.set} / ${phase.sets}</strong>`}</div>`;
   const currentBlock = target ? `<div class="runner-current ${working ? '' : 'runner-next'}">${working ? '' : `<small class="runner-next-label">${nextLabel}</small>`}${exercise ? exerciseImage(exercise,'runner-image') : ''}<strong>${escapeHtml(itemName(target))}</strong>${working ? '' : `<span class="runner-next-detail">Série ${target.set} / ${target.sets}</span>`}${exercise ? `<button class="text-button runner-detail" data-action="detail" data-id="${escapeHtml(exercise.id)}">Voir l’exercice ↗</button>` : ''}${runnerTimingControls(runner,target.itemIndex,phase.type === 'rest' ? 'Adapter le prochain bloc' : 'Adapter ce bloc')}</div>` : '';
   const previousExercise = phase?.type === 'rest' && byId(phase.exerciseId);
   const previousControls = phase?.type === 'rest' ? runnerTimingControls(runner,phase.itemIndex,'Adapter le bloc terminé') : '';
@@ -318,9 +312,17 @@ function chartModal() {
 function render() {
   app.innerHTML = shell(state.page === 'library' ? library() : state.page === 'session' ? sessionPage() : state.page === 'generator' ? generatorPage() : state.page === 'tracking' ? trackingPage() : savedPage());
 }
-function syncHalfway(item, exercise) {
-  if (isUnilateral(exercise)) item.halfway = true;
-  else delete item.halfway;
+function setSplit(item, enabled) {
+  if (enabled === !!item.sides) return;
+  if (enabled) Object.assign(item, cleanItem({...item, halfway:true}));
+  else {
+    item.work += item.workLeft;
+    delete item.sides;
+    delete item.workLeft;
+  }
+}
+function syncSplit(item, exercise) {
+  setSplit(item, isUnilateral(exercise));
 }
 function add(id) {
   if (!byId(id)) return;
@@ -328,12 +330,12 @@ function add(id) {
     const item = state.draft.items[state.replaceIndex];
     if (!item) return notify('Cet exercice ne peut plus être remplacé.');
     item.exerciseId = id;
-    syncHalfway(item, byId(id));
+    syncSplit(item, byId(id));
     state.replaceIndex = null;
     state.page = 'session';
   } else {
     const item = {exerciseId:id,sets:3,work:40,rest:20};
-    syncHalfway(item, byId(id));
+    syncSplit(item, byId(id));
     state.draft.items.push(item);
   }
   state.detail = null;
@@ -392,7 +394,7 @@ function trackingEntries(items) {
     const unit = trackingUnit(byId(item.exerciseId));
     return {
       exerciseId:item.exerciseId, unit,
-      sets:Array.from({length:item.sets}, () => ({value:unit === 'seconds' ? item.work : item.reps > 0 ? item.reps : '', weight:''}))
+      sets:Array.from({length:item.sets}, () => ({value:unit === 'seconds' ? item.work + (item.sides ? item.workLeft : 0) : item.reps > 0 ? item.reps : '', weight:''}))
     };
   });
 }
@@ -492,24 +494,12 @@ function announcePhase() {
     const next = r.timeline[r.index + 1];
     speak(!next ? 'Pause, prenez votre souffle.' : next.itemIndex === phase.itemIndex ? `Pause, prenez votre souffle. Prochaine série : ${next.set} sur ${next.sets}` : `Pause, prenez votre souffle. Ensuite : ${named(next)}`);
   }
-  else speak(`C'est parti ! ${named(phase)}`);
-}
-function announceHalfway(r, previousIndex, previousRemaining) {
-  const phase = r.timeline[r.index];
-  if (!phase || phase.type !== 'work' || !r.items[phase.itemIndex].halfway) return false;
-  const before = previousIndex === r.index ? previousRemaining : phase.duration;
-  if (before > phase.duration / 2 && r.remaining <= phase.duration / 2) {
-    if (r.remaining <= COUNTDOWN_SECONDS) r.spoken = `${r.index}:${Math.max(1, Math.ceil(r.remaining))}`;
-    speak('Mi-temps');
-    return true;
-  }
-  return false;
+  else speak(phase.side === 'left' ? `Deuxième effort ! ${named(phase)}` : `C'est parti ! ${named(phase)}`);
 }
 function updateCountdown(r) {
   const phase = r.timeline[r.index];
   const counting = phase && r.remaining <= COUNTDOWN_SECONDS &&
-    (phase.type === 'prepare' || phase.type === 'rest' ||
-      (phase.type === 'work' && r.timeline[r.index + 1]?.type === 'rest'));
+    (phase.type === 'prepare' || phase.type === 'rest' || phase.type === 'work');
   const second = Math.max(1, Math.ceil(r.remaining));
   if (counting && r.spoken !== `${r.index}:${second}`) {
     r.spoken = `${r.index}:${second}`;
@@ -533,19 +523,17 @@ function tick() {
   if (!r || r.paused) return;
   const elapsed = r.elapsed + (Date.now() - r.startedAt) / 1000;
   const current = locatePhase(r.timeline, elapsed);
-  const previousIndex = r.index;
-  const previousRemaining = r.remaining;
   if (current.index !== r.index) {
     r.index = current.index;
     r.remaining = current.remaining;
     announcePhase();
     if (state.runnerVisible || (!r.timeline[r.index] && state.page === 'session')) render();
-    if (!announceHalfway(r, previousIndex, previousRemaining)) updateCountdown(r);
+    updateCountdown(r);
   } else {
     r.remaining = current.remaining;
     const display = document.querySelector('#timer-display');
     if (display) display.textContent = formatTime(r.remaining);
-    if (!announceHalfway(r, previousIndex, previousRemaining)) updateCountdown(r);
+    updateCountdown(r);
     const progress = document.querySelector('#session-progress');
     if (progress && r.timeline[r.index]) progress.value = r.timeline.slice(0,r.index).reduce((sum, phase) => sum + phase.duration, 0) + r.timeline[r.index].duration - r.remaining;
   }
@@ -564,7 +552,8 @@ function rebuildRunnerTail(runner) {
   if (phase.type === 'prepare') {
     tail = rebuilt.slice(1);
   } else if (phase.type === 'work') {
-    const anchor = rebuilt.findIndex(other => other.type === 'work' && sameSet(other));
+    let anchor = rebuilt.findIndex(other => other.type === 'work' && sameSet(other));
+    if (rebuilt[anchor]?.side === 'right' && phase.side !== 'right') anchor++;
     tail = rebuilt.slice(anchor + 1);
   } else {
     const nextWork = runner.timeline.slice(runner.index + 1).find(next => next.type === 'work');
@@ -580,11 +569,12 @@ function canAdjustRunnerItem(runner, index) {
 }
 function adjustRunnerTiming(itemIndex, field, delta) {
   const runner = state.runner;
-  if (!runner || !['work','rest'].includes(field) || !Number.isInteger(delta) || Math.abs(delta) !== 10) return;
+  if (!runner || !['work','workLeft','rest'].includes(field) || !Number.isInteger(delta) || Math.abs(delta) !== 10) return;
   if (!runner.paused) tick();
   if (!canAdjustRunnerItem(runner, itemIndex)) return;
   const item = runner.items[itemIndex];
-  const [min,max] = field === 'rest' ? [0,300] : [5,MAX_WORK];
+  if (field === 'workLeft' && !item.sides) return;
+  const [min,max] = field === 'rest' ? [0,300] : [5,item.sides ? 600 : MAX_WORK];
   const value = Math.max(min, Math.min(max, item[field] + delta));
   if (value === item[field]) return;
   item[field] = value;
@@ -657,7 +647,7 @@ app.addEventListener('click', event => {
       try {
         const exerciseId = automaticReplacement(exercises, state.draft.items, index, state.draft.generationFilters);
         state.draft.items[index].exerciseId = exerciseId;
-        syncHalfway(state.draft.items[index], byId(exerciseId));
+        syncSplit(state.draft.items[index], byId(exerciseId));
       } catch (error) {
         notify(error.message);
         break;
@@ -666,19 +656,20 @@ app.addEventListener('click', event => {
       persist(); render(); break;
     }
     case 'cancel-replace': state.replaceIndex = null; state.page = 'session'; state.detail = null; render(); break;
-    case 'toggle-halfway': {
+    case 'toggle-split': {
       const item = state.draft.items[index];
       if (!item) break;
-      item.halfway = item.halfway !== true;
+      setSplit(item, !item.sides);
       persist(); render(); break;
     }
-    case 'toggle-runner-halfway': {
+    case 'toggle-runner-split': {
       const runner = state.runner;
       if (!runner) break;
       if (!runner.paused) tick();
       const item = runner.items[index];
       if (!canAdjustRunnerItem(runner, index) || !item) break;
-      item.halfway = item.halfway !== true;
+      setSplit(item, !item.sides);
+      rebuildRunnerTail(runner);
       persist(); render(); break;
     }
     case 'toggle-alternate':
@@ -706,8 +697,9 @@ app.addEventListener('click', event => {
     case 'adjust': {
       const item = state.draft.items[index];
       const field = button.dataset.field;
-      const bounds = {sets:[1,MAX_SETS], work:[5,MAX_WORK], rest:[0,300]};
+      const bounds = {sets:[1,MAX_SETS], work:[5,item?.sides ? 600 : MAX_WORK], workLeft:[5,600], rest:[0,300]};
       if (!item || !bounds[field]) break;
+      if (field === 'workLeft' && !item.sides) break;
       const [min,max] = bounds[field];
       item[field] = Math.max(min, Math.min(max, (item[field] ?? 0) + Number(button.dataset.delta)));
       persist(); render(); break;
@@ -878,7 +870,7 @@ app.addEventListener('change', event => {
     const candidate = {...item,[field]:value};
     if (!target.value || !validateItem(candidate)) {
       target.value = item[field];
-      notify(`Valeurs autorisées : 1 à ${MAX_SETS} séries, 5 à 600 secondes d’effort et 0 à 300 secondes de repos.`);
+      notify(`Valeurs autorisées : 1 à ${MAX_SETS} séries, 5 à ${item.sides ? 600 : MAX_WORK} secondes par effort et 0 à 300 secondes de repos.`);
     } else { item[field] = value; persist(); render(); }
   }
 });
