@@ -324,7 +324,9 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
   click({action:'start'});
-  now += 23000; interval();
+  now += 3000; interval();
+  assert.match(app.innerHTML, /class="upcoming-list" role="region" aria-label="Blocs suivants" tabindex="0"/);
+  now += 20000; interval();
   assert.match(app.innerHTML, /Temps de repos/);
   const modal = app.innerHTML.slice(app.innerHTML.indexOf('runner-page'));
   assert.match(modal, /À SUIVRE[\s\S]*runner-image[\s\S]*Muscle Ups[\s\S]*Série 2 \/ 2/);
