@@ -288,66 +288,6 @@ test('les temps ajustés pendant la séance ne changent que les prochaines étap
   assert.match(app.innerHTML, /00:20/);
 });
 
-test('préparation, côtés droite puis gauche et annonce du prochain exercice', async t => {
-  const handlers = {};
-  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
-  let now = 100000;
-  let interval;
-  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Côtés', items:[
-    {exerciseId:'repdb:plank', sets:1, work:20, workLeft:25, sides:true, rest:10},
-    {exerciseId:'0001', sets:1, work:30, rest:0}
-  ]}});
-  const globals = {
-    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
-    window:{scrollTo() {}, addEventListener() {}},
-    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
-    confirm:() => true, setInterval:handler => { interval = handler; return 1; }, clearInterval:() => {}
-  };
-  for (const [key,value] of Object.entries(globals)) {
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
-    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
-    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
-  }
-  const originalNow = Date.now;
-  Date.now = () => now;
-  t.after(() => { Date.now = originalNow; });
-  await import('../app.js?sides-test');
-  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
-  click({page:'session'});
-  assert.match(app.innerHTML, /EFFORT DROITE \(SEC\)/);
-  assert.match(app.innerHTML, /EFFORT GAUCHE \(SEC\)/);
-  assert.match(app.innerHTML, /effort-with-sides[\s\S]*EFFORT DROITE \(SEC\)[\s\S]*data-action="toggle-sides" data-index="0" aria-pressed="true"[^>]*>Droite<br>gauche<\/button>/);
-  click({action:'start'});
-  assert.match(app.innerHTML, /Préparez-vous/);
-  assert.match(app.innerHTML, /PREMIER EXERCICE/);
-  assert.match(app.innerHTML, /effort-with-sides[\s\S]*data-action="toggle-runner-sides" data-index="0" aria-pressed="true"/);
-  assert.match(app.innerHTML, /timer-ring rest"><span id="timer-display" role="timer">00:03<\/span>/);
-  now += 3000; interval();
-  assert.match(app.innerHTML, /<strong class="runner-side">côté droit/);
-  now += 20000; interval();
-  assert.match(app.innerHTML, /<strong class="runner-side">côté gauche/);
-  click({action:'adjust-runner', index:'0', field:'workLeft', delta:'10'});
-  assert.deepEqual(JSON.parse(stored).runner.timeline.map(phase => [phase.type,phase.side,phase.duration]), [
-    ['prepare','right',3],['work','right',20],['work','left',25],['rest',undefined,10],['work',undefined,30]
-  ]);
-  now += 25000; interval();
-  assert.match(app.innerHTML, /Temps de repos/);
-  assert.match(app.innerHTML, /À SUIVRE/);
-  assert.match(app.innerHTML, /3\/4 sit-up/);
-  assert.match(app.innerHTML, /<span id="timer-display" role="timer">00:10<\/span>/);
-  assert.doesNotMatch(app.innerHTML, /Blocs suivants/);
-  now += 8000; interval();
-  click({action:'toggle-sides', index:'0'});
-  assert.match(app.innerHTML, /<span id="timer-display" role="timer">00:02<\/span>/);
-  assert.equal(JSON.parse(stored).draft.items[0].sides, undefined);
-  assert.match(app.innerHTML, /data-action="toggle-sides" data-index="0" aria-pressed="false"[^>]*>Droite<br>gauche<\/button>/);
-  assert.equal(JSON.parse(stored).runner.items[0].sides, true);
-  await import('../app.js?sides-reload-test');
-  click({page:'session'});
-  click({action:'resume'});
-  assert.match(app.innerHTML, /À SUIVRE/);
-});
-
 test('pause : prochain exercice en grand et exercice terminé en petit', async t => {
   const handlers = {};
   const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
@@ -380,6 +320,8 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   const modal = app.innerHTML.slice(app.innerHTML.indexOf('runner-overlay'));
   assert.match(modal, /À SUIVRE[\s\S]*runner-image[\s\S]*Muscle Ups[\s\S]*Série 2 \/ 2/);
   assert.match(modal, /runner-previous-image[\s\S]*EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*Série 1 \/ 2/);
+  assert.match(modal, /runner-previous[\s\S]*runner-timing[\s\S]*Adapter le bloc terminé[\s\S]*data-index="0"[\s\S]*<\/section><\/section><div class="timer-ring/);
+  assert.doesNotMatch(modal, /Les réglages changent uniquement/);
   assert.doesNotMatch(modal, /Blocs suivants/);
   now += 7500; interval();
   now += 3000; interval();
@@ -419,7 +361,7 @@ test('pendant le repos les réglages des deux blocs modifient seulement leurs pr
   now += 25000;
   click({action:'adjust-runner', index:'0', field:'work', delta:'10'});
   click({action:'adjust-runner', index:'0', field:'rest', delta:'10'});
-  click({action:'toggle-runner-sides', index:'0'});
+  click({action:'toggle-runner-halfway', index:'0'});
   click({action:'adjust-runner', index:'1', field:'work', delta:'10'});
   click({action:'adjust-runner', index:'1', field:'rest', delta:'10'});
   const runner = JSON.parse(stored).runner;
@@ -427,8 +369,9 @@ test('pendant le repos les réglages des deux blocs modifient seulement leurs pr
   assert.deepEqual(runner.timeline.map(p => [p.type,p.itemIndex,p.side,p.duration]), [
     ['prepare',0,undefined,3],['work',0,undefined,20],['rest',0,undefined,10],
     ['work',1,undefined,40],['rest',1,undefined,20],
-    ['work',0,'right',30],['work',0,'left',30],['rest',0,undefined,20],['work',1,undefined,40]
+    ['work',0,undefined,30],['rest',0,undefined,20],['work',1,undefined,40]
   ]);
+  assert.equal(runner.items[0].halfway, true);
   assert.match(app.innerHTML, /Adapter le prochain bloc[\s\S]*data-index="1"/);
   assert.match(app.innerHTML, /Adapter le bloc terminé[\s\S]*data-index="0"/);
   await import('../app.js?rest-both-controls-reload');
@@ -450,7 +393,7 @@ test('décompte vocal avant le repos et la reprise sans remplacer le chrono', as
   let now = 100000;
   let interval;
   let stored = JSON.stringify({sound:true, draft:{id:null, name:'Décompte', items:[
-    {exerciseId:'repdb:isometric-split-squat', sets:1, work:5, workLeft:5, sides:true, rest:5},
+    {exerciseId:'repdb:isometric-split-squat', sets:1, work:10, rest:5},
     {exerciseId:'0001', sets:1, work:5, rest:0}
   ]}});
   const globals = {
@@ -479,14 +422,8 @@ test('décompte vocal avant le repos et la reprise sans remplacer le chrono', as
     assert.equal(spoken.filter(text => text === expected).length, 1);
   }
   now += 800; interval();
-  now += 2000; interval();
-  now += 1000; interval();
-  now += 1000; interval();
-  assert.deepEqual(spoken.filter(text => /^[123]$/.test(text)), ['3','2','1']);
-  now += 1000; interval();
-  assert.equal(spoken.at(-1), 'Côté gauche');
   for (const digit of ['3','2','1']) {
-    now += digit === '3' ? 2000 : 1000;
+    now += digit === '3' ? 7000 : 1000;
     interval();
     assert.equal(spoken.at(-1), digit);
     assert.equal(display.textContent, `00:0${digit}`);
@@ -509,19 +446,24 @@ test('décompte vocal avant le repos et la reprise sans remplacer le chrono', as
   assert.notEqual(spoken.at(-1), '3');
 });
 
-test('droite et gauche modifiables pendant une séance existante et conservés au rechargement', async t => {
+test('annonce à mi-temps : effort continu, activation, reprise et chrono libre', async t => {
   const handlers = {};
   const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  const spoken = [];
+  const synth = {speaking:false, pending:false, speak:utterance => spoken.push(utterance.text), cancel() {}};
+  class Utterance { constructor(text) { this.text = text; } }
   let now = 100000;
-  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Ancienne séance', items:[
-    {exerciseId:'repdb:isometric-split-squat', sets:2, work:20, rest:10},
-    {exerciseId:'0001', sets:1, work:15, rest:0}
+  let interval;
+  let stored = JSON.stringify({sound:true, draft:{id:null, name:'Mi-temps', items:[
+    {exerciseId:'0001', sets:2, work:9, rest:5},
+    {exerciseId:null, sets:1, work:10, rest:0, halfway:true}
   ]}});
   const globals = {
     document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
-    window:{scrollTo() {}, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}, speechSynthesis:synth, SpeechSynthesisUtterance:Utterance},
+    SpeechSynthesisUtterance:Utterance,
     localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
-    confirm:() => true, setInterval:() => 1, clearInterval:() => {}
+    confirm:() => true, setInterval:handler => { interval = handler; return 1; }, clearInterval:() => {}
   };
   for (const [key,value] of Object.entries(globals)) {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -531,51 +473,121 @@ test('droite et gauche modifiables pendant une séance existante et conservés a
   const originalNow = Date.now;
   Date.now = () => now;
   t.after(() => { Date.now = originalNow; });
-  await import('../app.js?toggle-runner-sides');
+  await import('../app.js?halfway-test');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'session'});
+  assert.match(app.innerHTML, /data-action="toggle-halfway" data-index="1" aria-pressed="true"/);
+  click({action:'start'});
+  now += 3000; interval();
+  now += 2000; interval();
+  click({action:'toggle-runner-halfway', index:'0'});
+  now += 2499; interval();
+  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 0);
+  now += 1; interval(); interval();
+  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 1);
+  assert.deepEqual(JSON.parse(stored).runner.timeline.map(p => [p.type,p.duration]), [
+    ['prepare',3],['work',9],['rest',5],['work',9],['rest',5],['work',10]
+  ]);
+  assert.equal(JSON.parse(stored).draft.items[0].halfway, undefined);
+  click({action:'pause'});
+  now += 10000;
+  click({action:'pause'});
+  interval();
+  await import('../app.js?halfway-reload');
+  click({action:'resume'});
+  interval();
+  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 1);
+  click({action:'skip'});
+  click({action:'skip'});
+  now += 5000; interval();
+  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 2);
+  click({action:'toggle-runner-halfway', index:'0'});
+  click({action:'toggle-runner-halfway', index:'0'});
+  interval();
+  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 2);
+  click({action:'skip'});
+  click({action:'skip'});
+  now += 5000; interval();
+  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 3);
+});
+
+test('annonce désactivée avant la mi-temps ou son coupé', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  const spoken = [];
+  const synth = {speaking:false, pending:false, speak:utterance => spoken.push(utterance.text), cancel() {}};
+  class Utterance { constructor(text) { this.text = text; } }
+  let now = 100000;
+  let interval;
+  let stored = JSON.stringify({sound:true, draft:{id:null,name:'Silence',items:[
+    {exerciseId:null,sets:3,work:10,rest:5,halfway:true}
+  ]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}, speechSynthesis:synth, SpeechSynthesisUtterance:Utterance},
+    SpeechSynthesisUtterance:Utterance,
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key,value) { if (key === STORAGE_KEY) stored = value; }},
+    confirm:() => true, setInterval:handler => { interval = handler; return 1; }, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  const originalNow = Date.now;
+  Date.now = () => now;
+  t.after(() => { Date.now = originalNow; });
+  await import('../app.js?halfway-disabled');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({action:'start'});
-  now += 8000;
-  click({action:'toggle-runner-sides', index:'0'});
-  click({action:'adjust-runner', index:'0', field:'workLeft', delta:'10'});
-  let runner = JSON.parse(stored).runner;
-  assert.equal(runner.elapsed, 8);
-  assert.deepEqual(runner.timeline.map(p => [p.type,p.side,p.duration]), [
-    ['prepare',undefined,3],['work','right',20],['work','left',30],['rest',undefined,10],
-    ['work','right',20],['work','left',30],['rest',undefined,10],['work',undefined,15]
-  ]);
-  assert.equal(JSON.parse(stored).draft.items[0].sides, undefined);
-  await import('../app.js?toggle-runner-sides-reload');
+  now += 4000; interval();
+  click({action:'toggle-runner-halfway',index:'0'});
+  now += 5000; interval();
+  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 0);
+  click({action:'toggle-runner-halfway',index:'0'});
+  interval();
+  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 0);
+  click({action:'skip'});
+  click({action:'skip'});
+  click({action:'sound'});
+  now += 5000; interval();
+  assert.equal(spoken.filter(text => text === 'Mi-temps').length, 0);
+  assert.equal(JSON.parse(stored).runner.items[0].halfway, true);
+});
+
+test('migration de séance active : conservation du temps et des étapes modifiées', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let stored = JSON.stringify({sound:false, draft:{id:null,name:'Ancien',items:[
+    {exerciseId:'0001',sets:2,work:20,workLeft:30,sides:true,rest:10}
+  ]}, runner:{
+    name:'Ancien', items:[{exerciseId:'0001',sets:2,work:25,workLeft:35,sides:true,rest:10}],
+    timeline:[
+      {type:'prepare',exerciseId:'0001',itemIndex:0,duration:3,set:1,sets:2,side:'right'},
+      {type:'work',exerciseId:'0001',itemIndex:0,duration:20,set:1,sets:2,side:'right'},
+      {type:'work',exerciseId:'0001',itemIndex:0,duration:30,set:1,sets:2,side:'left'},
+      {type:'rest',exerciseId:'0001',itemIndex:0,duration:10,set:1,sets:2},
+      {type:'work',exerciseId:'0001',itemIndex:0,duration:25,set:2,sets:2,side:'right'},
+      {type:'work',exerciseId:'0001',itemIndex:0,duration:35,set:2,sets:2,side:'left'}
+    ], elapsed:28
+  }});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key,value) { if (key === STORAGE_KEY) stored = value; }},
+    confirm:() => true, setInterval:() => 1, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  await import('../app.js?halfway-legacy-runner');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({action:'resume'});
-  assert.match(app.innerHTML, /côté droit/);
-  assert.match(app.innerHTML, /EFFORT GAUCHE/);
-  click({action:'skip'});
-  assert.match(app.innerHTML, /côté gauche/);
-  click({action:'toggle-runner-sides', index:'0'});
-  runner = JSON.parse(stored).runner;
-  assert.deepEqual(runner.timeline.map(p => [p.type,p.side,p.duration]), [
-    ['prepare',undefined,3],['work','right',20],['work','left',30],['rest',undefined,10],
-    ['work',undefined,20],['rest',undefined,10],['work',undefined,15]
-  ]);
-  await import('../app.js?toggle-runner-sides-disabled-reload');
-  click({action:'resume'});
-  assert.match(app.innerHTML, /côté gauche/);
-  click({action:'skip'});
-  assert.match(app.innerHTML, /Adapter le prochain bloc/);
-  click({action:'toggle-runner-sides', index:'0'});
-  runner = JSON.parse(stored).runner;
-  assert.deepEqual(runner.timeline.slice(4,6).map(p => [p.side,p.duration]), [['right',20],['left',20]]);
-  click({action:'skip'});
-  click({action:'skip'});
-  click({action:'skip'});
-  assert.match(app.innerHTML, /data-action="toggle-runner-sides" data-index="1"/);
-  click({action:'toggle-runner-sides', index:'1'});
-  click({action:'adjust-runner', index:'1', field:'workLeft', delta:'10'});
-  runner = JSON.parse(stored).runner;
-  assert.deepEqual(runner.timeline.slice(-2).map(p => [p.side,p.duration]), [['right',15],['left',25]]);
-  await import('../app.js?toggle-runner-next-reload');
-  click({action:'resume'});
-  assert.match(app.innerHTML, /Temps de repos/);
-  assert.match(app.innerHTML, /EFFORT GAUCHE/);
-  click({action:'skip'});
-  assert.match(app.innerHTML, /côté droit/);
+  assert.match(app.innerHTML, /id="timer-display" role="timer">00:25/);
+  const runner = JSON.parse(stored).runner;
+  assert.deepEqual(runner.timeline.map(p => [p.type,p.duration]), [['prepare',3],['work',50],['rest',10],['work',60]]);
+  assert.deepEqual(runner.items[0], {exerciseId:'0001',sets:2,work:60,rest:10,halfway:true});
+  assert.equal(JSON.parse(stored).draft.items[0].work, 50);
 });

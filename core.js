@@ -2,6 +2,7 @@ import { equipmentFilterFor } from './equipment-audit.js';
 
 export const STORAGE_KEY = 'fitness-maker-v1';
 export const MAX_SETS = 999;
+export const MAX_WORK = 1200;
 
 export function trackingUnit(exercise) {
   if (!exercise) return 'reps';
@@ -79,9 +80,8 @@ export function validGenerationFilters(filters) {
   return Array.isArray(filters.categories) && filters.categories.every(value => typeof value === 'string');
 }
 
-// Pour un mouvement unilatéral, la durée d'effort est répartie entre les deux côtés.
 function generatedItem(exercise, sets, work) {
-  return isUnilateral(exercise) ? {exerciseId:exercise.id, sets, work:work / 2, rest:20, sides:true, workLeft:work / 2} : {exerciseId:exercise.id, sets, work, rest:20};
+  return {exerciseId:exercise.id, sets, work, rest:20, ...(isUnilateral(exercise) ? {halfway:true} : {})};
 }
 
 export function generateSession(exercises, minutes, filters = {}) {
@@ -115,10 +115,10 @@ export function recommend(exercises, session) {
 }
 
 export function validateItem(item) {
-  return item && (item.exerciseId === null || typeof item.exerciseId === 'string') && Number.isInteger(item.work) && item.work >= 5 && item.work <= 600 && Number.isInteger(item.rest) && item.rest >= 0 && item.rest <= 300 && Number.isInteger(item.sets) && item.sets >= 1 && item.sets <= MAX_SETS && (item.reps === undefined || (Number.isInteger(item.reps) && item.reps >= 0 && item.reps <= 999)) && (item.sides === undefined || typeof item.sides === 'boolean') && (!item.sides || (Number.isInteger(item.workLeft) && item.workLeft >= 5 && item.workLeft <= 600));
+  return item && (item.exerciseId === null || typeof item.exerciseId === 'string') && Number.isInteger(item.work) && item.work >= 5 && item.work <= (item.sides ? 600 : MAX_WORK) && Number.isInteger(item.rest) && item.rest >= 0 && item.rest <= 300 && Number.isInteger(item.sets) && item.sets >= 1 && item.sets <= MAX_SETS && (item.reps === undefined || (Number.isInteger(item.reps) && item.reps >= 0 && item.reps <= 999)) && (item.halfway === undefined || typeof item.halfway === 'boolean') && (item.sides === undefined || typeof item.sides === 'boolean') && (!item.sides || (Number.isInteger(item.workLeft) && item.workLeft >= 5 && item.workLeft <= 600));
 }
 
-const cleanItem = ({exerciseId, sets, reps, work, rest, sides, workLeft}) => ({exerciseId, sets, ...(reps === undefined ? {} : {reps}), work, rest, ...(sides ? {sides:true, workLeft} : {})});
+export const cleanItem = ({exerciseId, sets, reps, work, rest, sides, workLeft, halfway}) => ({exerciseId, sets, ...(reps === undefined ? {} : {reps}), work:work + (sides ? workLeft : 0), rest, ...(halfway || sides ? {halfway:true} : {})});
 
 export function exportSession(session) {
   return JSON.stringify({format:'fitness-maker-session', version:1, name:session.name, items:session.items.map(cleanItem), ...(session.alternate === true ? {alternate:true} : {}), ...(validGenerationFilters(session.generationFilters) ? {generationFilters:session.generationFilters} : {})}, null, 2);
@@ -142,8 +142,7 @@ export function importSession(text, exerciseById) {
 export function makeTimeline(items, alternate = false, countdown = 0) {
   const timeline = [];
   const addSet = (item, index, set) => {
-    const sides = item.sides ? [['right', item.work], ['left', item.workLeft]] : [[undefined, item.work]];
-    for (const [side, duration] of sides) timeline.push({ type:'work', exerciseId:item.exerciseId, itemIndex:index, duration, set, sets:item.sets, ...(side ? {side} : {}) });
+    timeline.push({ type:'work', exerciseId:item.exerciseId, itemIndex:index, duration:item.work + (item.sides ? item.workLeft : 0), set, sets:item.sets });
     if (item.rest) timeline.push({ type:'rest', exerciseId:item.exerciseId, itemIndex:index, duration:item.rest, set, sets:item.sets });
   };
   if (alternate) {
@@ -158,8 +157,8 @@ export function makeTimeline(items, alternate = false, countdown = 0) {
   }
   if (timeline.at(-1)?.type === 'rest') timeline.pop();
   if (countdown && timeline.length) {
-    const {exerciseId, itemIndex, set, sets, side} = timeline[0];
-    timeline.unshift({ type:'prepare', exerciseId, itemIndex, duration:countdown, set, sets, ...(side ? {side} : {}) });
+    const {exerciseId, itemIndex, set, sets} = timeline[0];
+    timeline.unshift({ type:'prepare', exerciseId, itemIndex, duration:countdown, set, sets });
   }
   return timeline;
 }
