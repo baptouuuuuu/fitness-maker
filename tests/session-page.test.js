@@ -78,7 +78,7 @@ test('une séance en arrière-plan continue et survit au rechargement', async t 
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
   click({action:'start'});
-  assert.match(app.innerHTML, /<div class="content"><section class="runner runner-page"/);
+  assert.match(app.innerHTML, /<main class="runner-screen"><section class="runner runner-page"/);
   assert.doesNotMatch(app.innerHTML, /runner-overlay|role="dialog"[^>]*runner-title/);
   click({action:'background-runner'});
   assert.match(app.innerHTML, /En arrière-plan/);
@@ -94,6 +94,7 @@ test('une séance en arrière-plan continue et survit au rechargement', async t 
   click({action:'resume'});
   assert.match(app.innerHTML, /Temps de repos/);
   assert.match(app.innerHTML, /00:08/);
+  click({action:'background-runner'});
   click({page:'library'});
   assert.doesNotMatch(app.innerHTML, /runner-page/);
   assert.equal(JSON.parse(stored).runner.running, true);
