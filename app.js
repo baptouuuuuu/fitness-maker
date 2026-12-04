@@ -95,14 +95,22 @@ function notify(message) {
   warning = message;
   render();
 }
-function speak(text) {
+function speak(text, {interrupt = true} = {}) {
   if (!state.sound) return;
   if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'fr-FR';
-    utterance.rate = 0.95;
-    window.speechSynthesis.speak(utterance);
+    const synth = window.speechSynthesis;
+    const busy = synth.speaking || synth.pending;
+    if (busy && !interrupt) return;
+    const say = () => {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'fr-FR';
+      utterance.rate = 0.95;
+      synth.speak(utterance);
+    };
+    if (!busy) return say();
+    synth.cancel();
+    // Certains navigateurs ignorent une annonce lancée juste après cancel().
+    setTimeout(say, 60);
   }
 }
 function navButton(page, icon, label) {
@@ -174,14 +182,15 @@ function runnerModal() {
   const elapsed = done ? total : runner.timeline.slice(0,runner.index).reduce((sum, item) => sum + item.duration, 0) + phase.duration - runner.remaining;
   const upcomingIndexes = new Set(runner.timeline.slice(runner.index + 1).filter(item => item.type === 'work' && (runner.alternate || item.itemIndex !== phase?.itemIndex)).map(item => item.itemIndex));
   const upcoming = [...upcomingIndexes].map(index => runner.items[index]);
-  const counting = phase && !working && (phase.type === 'prepare' || runner.remaining <= COUNTDOWN_SECONDS);
+  const counting = isCounting(phase, runner.remaining);
   const side = sideLabel(target?.side);
   const nextLabel = phase?.type === 'prepare' ? 'PREMIER EXERCICE' : 'À SUIVRE';
   const title = done ? 'Bravo, vous l’avez fait !' : working ? escapeHtml(itemName(phase)) : phase.type === 'prepare' ? 'Préparez-vous' : 'Temps de repos';
   const eyebrow = done ? 'SÉANCE TERMINÉE' : working ? 'C’EST À VOUS' : phase.type === 'prepare' ? 'ON SE PRÉPARE' : 'REPRENEZ VOTRE SOUFFLE';
   const setsLine = done || phase.type === 'prepare' ? '' : `<div class="runner-sets">${working ? `Série <strong>${phase.set} / ${phase.sets}</strong>${side ? ` · <strong class="runner-side">${side}</strong>` : ''}` : `Séries terminées <strong>${phase.set} / ${phase.sets}</strong>`}</div>`;
-  const currentBlock = exercise ? `<div class="runner-current ${working ? '' : 'runner-next'}">${working ? '' : `<small class="runner-next-label">${nextLabel}</small>`}${exerciseImage(exercise,'runner-image')}<strong>${escapeHtml(exercise.name)}</strong>${working ? '' : `<span class="runner-next-detail">Série ${target.set} / ${target.sets}${side ? ` · ${side}` : ''}</span>`}<button class="text-button runner-detail" data-action="detail" data-id="${escapeHtml(exercise.id)}">Voir l’exercice ↗</button></div>` : '';
-  return `<div class="overlay runner-overlay"><section class="modal runner" role="dialog" aria-modal="true" aria-labelledby="runner-title"><button class="close" data-action="${done ? 'stop' : 'leave-runner'}" aria-label="${done ? 'Terminer la séance' : 'Quitter et reprendre plus tard'}">×</button><div class="eyebrow"><span></span> ${eyebrow}</div><h2 id="runner-title">${title}</h2>${setsLine}${currentBlock}${runnerTimingControls(runner,phase,done)}${done ? '' : `<div id="countdown" class="countdown" aria-hidden="true" ${counting ? '' : 'hidden'}>${Math.max(1, Math.ceil(runner.remaining))}</div>`}<div class="timer-ring ${phase?.type === 'rest' ? 'rest' : ''}"><span id="timer-display" role="timer">${formatTime(runner.remaining)}</span><small>${done ? 'BIEN JOUÉ' : runner.paused ? 'EN PAUSE' : working ? 'EFFORT' : phase.type === 'prepare' ? 'PRÉPARATION' : 'REPOS'}</small></div><div class="runner-progress"><label for="session-progress">Progression de la séance ${done ? '· terminée' : `· bloc ${phase.itemIndex + 1} / ${runner.items.length}`}</label><progress id="session-progress" max="${total}" value="${elapsed}"></progress><small>Étape ${done ? runner.timeline.length : runner.index + 1} / ${runner.timeline.length}</small></div>${done ? '<button class="primary" data-action="log-from-runner">Ajouter au suivi</button><button class="secondary" data-action="stop">Terminer</button>' : `<div class="runner-actions"><button class="secondary" data-action="background-runner">Mettre en arrière-plan</button><button class="secondary" data-action="pause">${runner.paused ? '▶ Reprendre' : 'Ⅱ Pause'}</button><button class="text-button" data-action="skip">Passer l’étape ↗</button><button class="text-button" data-action="skip-exercise">${runner.alternate ? 'Passer à la série suivante' : 'Passer l’exercice'} ↗</button></div>${upcoming.length ? `<div class="runner-upcoming"><h3>Blocs suivants</h3><div class="upcoming-list">${upcoming.map(item => { const e = byId(item.exerciseId); return `<div class="upcoming-item">${e ? exerciseImage(e,'upcoming-image') : ''}<span>${escapeHtml(itemName(item))}</span></div>`; }).join('')}</div>` : ''}`}</section></div>`;
+  const sameBlock = phase?.type === 'rest' && target && phase && target.itemIndex === phase.itemIndex;
+  const currentBlock = sameBlock ? `<div class="runner-next"><small class="runner-next-label">PROCHAINE SÉRIE</small><strong>${target.set} / ${target.sets}${side ? ` · ${side}` : ''}</strong></div>` : exercise ? `<div class="runner-current ${working ? '' : 'runner-next'}">${working ? '' : `<small class="runner-next-label">${nextLabel}</small>`}${exerciseImage(exercise,'runner-image')}<strong>${escapeHtml(exercise.name)}</strong>${working ? '' : `<span class="runner-next-detail">Série ${target.set} / ${target.sets}${side ? ` · ${side}` : ''}</span>`}<button class="text-button runner-detail" data-action="detail" data-id="${escapeHtml(exercise.id)}">Voir l’exercice ↗</button></div>` : '';
+  return `<div class="overlay runner-overlay"><section class="modal runner" role="dialog" aria-modal="true" aria-labelledby="runner-title"><button class="close" data-action="${done ? 'stop' : 'leave-runner'}" aria-label="${done ? 'Terminer la séance' : 'Quitter et reprendre plus tard'}">×</button><div class="eyebrow"><span></span> ${eyebrow}</div><h2 id="runner-title">${title}</h2>${setsLine}${currentBlock}${runnerTimingControls(runner,phase,done)}<div class="timer-ring ${phase?.type === 'rest' || phase?.type === 'prepare' ? 'rest' : ''} ${counting ? 'counting' : ''}"><span id="timer-display" role="timer">${counting ? Math.max(1, Math.ceil(runner.remaining)) : formatTime(runner.remaining)}</span><small>${done ? 'BIEN JOUÉ' : runner.paused ? 'EN PAUSE' : working ? 'EFFORT' : phase.type === 'prepare' ? 'PRÉPARATION' : 'REPOS'}</small></div><div class="runner-progress"><label for="session-progress">Progression de la séance ${done ? '· terminée' : `· bloc ${phase.itemIndex + 1} / ${runner.items.length}`}</label><progress id="session-progress" max="${total}" value="${elapsed}"></progress><small>Étape ${done ? runner.timeline.length : runner.index + 1} / ${runner.timeline.length}</small></div>${done ? '<button class="primary" data-action="log-from-runner">Ajouter au suivi</button><button class="secondary" data-action="stop">Terminer</button>' : `<div class="runner-actions"><button class="secondary" data-action="background-runner">Mettre en arrière-plan</button><button class="secondary" data-action="pause">${runner.paused ? '▶ Reprendre' : 'Ⅱ Pause'}</button><button class="text-button" data-action="skip">Passer l’étape ↗</button><button class="text-button" data-action="skip-exercise">${runner.alternate ? 'Passer à la série suivante' : 'Passer l’exercice'} ↗</button></div>${upcoming.length && working ? `<div class="runner-upcoming"><h3>Blocs suivants</h3><div class="upcoming-list">${upcoming.map(item => { const e = byId(item.exerciseId); return `<div class="upcoming-item">${e ? exerciseImage(e,'upcoming-image') : ''}<span>${escapeHtml(itemName(item))}</span></div>`; }).join('')}</div>` : ''}`}</section></div>`;
 }
 let exerciseOptions;
 const exerciseDatalist = () => exerciseOptions ||= `<datalist id="exercise-names">${exercises.map(e => `<option value="${escapeHtml(e.name)}"></option>`).join('')}</datalist>`;
@@ -467,24 +476,24 @@ function announcePhase() {
   else if (phase.type === 'prepare') speak(`Premier exercice : ${named(phase)}`);
   else if (phase.type === 'rest') {
     const next = r.timeline[r.index + 1];
-    speak(next ? `Pause, prenez votre souffle. ${next.itemIndex === phase.itemIndex ? 'Prochaine série' : 'Ensuite'} : ${named(next)}` : 'Pause, prenez votre souffle.');
+    speak(!next ? 'Pause, prenez votre souffle.' : next.itemIndex === phase.itemIndex ? `Pause, prenez votre souffle. Prochaine série : ${next.set} sur ${next.sets}` : `Pause, prenez votre souffle. Ensuite : ${named(next)}`);
   }
   else if (phase.side === 'left') speak('Côté gauche');
   else speak(`C'est parti ! ${named(phase)}`);
 }
-// Affiche et annonce le compte à rebours des dernières secondes d'une pause ou de la préparation.
+// Les 3 dernières secondes d'une pause (et la préparation) s'affichent en grand dans le cercle et sont dites à voix haute.
+const isCounting = (phase, remaining) => !!phase && phase.type !== 'work' && (phase.type === 'prepare' || remaining <= COUNTDOWN_SECONDS);
 function updateCountdown(r) {
   const phase = r.timeline[r.index];
-  const element = document.querySelector('#countdown');
-  const counting = phase && phase.type !== 'work' && (phase.type === 'prepare' || r.remaining <= COUNTDOWN_SECONDS);
-  if (element) {
-    element.hidden = !counting;
-    if (counting) element.textContent = String(Math.max(1, Math.ceil(r.remaining)));
-  }
-  const second = Math.ceil(r.remaining);
-  if (counting && phase.type === 'rest' && second >= 1 && r.spoken !== `${r.index}:${second}`) {
+  const counting = isCounting(phase, r.remaining);
+  const second = Math.max(1, Math.ceil(r.remaining));
+  const display = document.querySelector('#timer-display');
+  display?.closest?.('.timer-ring')?.classList.toggle('counting', counting);
+  if (display && counting) display.textContent = String(second);
+  if (counting && r.spoken !== `${r.index}:${second}`) {
     r.spoken = `${r.index}:${second}`;
-    speak(String(second));
+    // Pendant la préparation, ne pas couper l'annonce du premier exercice.
+    speak(String(second), {interrupt:phase.type === 'rest'});
   }
 }
 function advanceRunner(index) {

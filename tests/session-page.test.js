@@ -319,7 +319,7 @@ test('préparation, côtés droite puis gauche et annonce du prochain exercice',
   click({action:'start'});
   assert.match(app.innerHTML, /Préparez-vous/);
   assert.match(app.innerHTML, /PREMIER EXERCICE/);
-  assert.match(app.innerHTML, /id="countdown" class="countdown" aria-hidden="true" >3</);
+  assert.match(app.innerHTML, /timer-ring rest counting"><span id="timer-display" role="timer">3<\/span>/);
   now += 3000; interval();
   assert.match(app.innerHTML, /<strong class="runner-side">côté droit/);
   now += 20000; interval();
@@ -332,14 +332,56 @@ test('préparation, côtés droite puis gauche et annonce du prochain exercice',
   assert.match(app.innerHTML, /Temps de repos/);
   assert.match(app.innerHTML, /À SUIVRE/);
   assert.match(app.innerHTML, /3\/4 sit-up/);
-  assert.match(app.innerHTML, /id="countdown" class="countdown" aria-hidden="true" hidden>10</);
+  assert.match(app.innerHTML, /<span id="timer-display" role="timer">00:10<\/span>/);
+  assert.doesNotMatch(app.innerHTML, /Blocs suivants/);
   now += 8000; interval();
   click({action:'toggle-sides', index:'0'});
-  assert.match(app.innerHTML, /id="countdown" class="countdown" aria-hidden="true" >2</);
+  assert.match(app.innerHTML, /<span id="timer-display" role="timer">2<\/span>/);
   assert.equal(JSON.parse(stored).draft.items[0].sides, undefined);
   assert.equal(JSON.parse(stored).runner.items[0].sides, true);
   await import('../app.js?sides-reload-test');
   click({page:'session'});
   click({action:'resume'});
   assert.match(app.innerHTML, /À SUIVRE/);
+});
+
+test('pause entre deux séries : seul le prochain exercice est montré, jamais celui qui vient d’être fait', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let now = 100000;
+  let interval;
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Pauses', items:[
+    {exerciseId:'repdb:muscle-ups', sets:2, work:20, rest:10},
+    {exerciseId:'0001', sets:1, work:30, rest:0}
+  ]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
+    confirm:() => true, setInterval:handler => { interval = handler; return 1; }, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  const originalNow = Date.now;
+  Date.now = () => now;
+  t.after(() => { Date.now = originalNow; });
+  await import('../app.js?rest-next-test');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'session'});
+  click({action:'start'});
+  now += 23000; interval();
+  assert.match(app.innerHTML, /Temps de repos/);
+  assert.match(app.innerHTML, /PROCHAINE SÉRIE/);
+  const modal = app.innerHTML.slice(app.innerHTML.indexOf('runner-overlay'));
+  assert.doesNotMatch(modal, /runner-current|Muscle Ups|Blocs suivants/);
+  now += 7500; interval();
+  now += 3000; interval();
+  now += 20000; interval();
+  assert.match(app.innerHTML, /Temps de repos/);
+  assert.match(app.innerHTML, /À SUIVRE/);
+  assert.match(app.innerHTML, /3\/4 sit-up/);
+  assert.doesNotMatch(app.innerHTML.slice(app.innerHTML.indexOf('runner-overlay')), /Muscle Ups/);
 });
