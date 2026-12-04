@@ -369,7 +369,7 @@ test('pendant le repos les réglages des deux blocs modifient seulement leurs pr
   assert.deepEqual(runner.timeline.map(p => [p.type,p.itemIndex,p.side,p.duration]), [
     ['prepare',0,undefined,3],['work',0,undefined,20],['rest',0,undefined,10],
     ['work',1,undefined,40],['rest',1,undefined,20],
-    ['work',0,'right',15],['work',0,'left',15],['rest',0,undefined,20],['work',1,undefined,40]
+    ['work',0,'right',30],['work',0,'left',30],['rest',0,undefined,20],['work',1,undefined,40]
   ]);
   assert.equal(runner.items[0].sides, true);
   assert.match(app.innerHTML, /Adapter le prochain bloc[\s\S]*data-index="1"/);
@@ -446,7 +446,7 @@ test('décompte vocal avant le repos et la reprise sans remplacer le chrono', as
   assert.equal(spoken.at(-1), '3');
 });
 
-test('Split : deux chronos réglables, décomptes et reprise', async t => {
+test('Deux côtés : même chrono, décomptes et reprise', async t => {
   const handlers = {};
   const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
   const display = {textContent:''};
@@ -476,21 +476,20 @@ test('Split : deux chronos réglables, décomptes et reprise', async t => {
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
   click({action:'toggle-split',index:'0'});
-  click({action:'adjust',index:'0',field:'workLeft',delta:'10'});
-  assert.match(app.innerHTML, /EFFORT 1 \(SEC\)/);
-  assert.match(app.innerHTML, /EFFORT 2 \(SEC\)/);
-  assert.equal(JSON.parse(stored).draft.items[0].workLeft, 20);
+  assert.match(app.innerHTML, /aria-label="Désactiver les deux côtés : Chrono libre"[^>]*>↔/);
+  assert.doesNotMatch(app.innerHTML, /data-field="workLeft"/);
+  assert.equal(JSON.parse(stored).draft.items[0].work, 20);
   click({action:'start'});
   now += 3000; interval();
   assert.match(app.innerHTML, /Effort 1 \/ 2/);
-  for (const [ms, digit] of [[7000,'3'],[1000,'2'],[1000,'1']]) {
+  for (const [ms, digit] of [[17000,'3'],[1000,'2'],[1000,'1']]) {
     now += ms; interval();
     assert.equal(spoken.at(-1), digit);
   }
   now += 1000; interval();
   assert.match(app.innerHTML, /Effort 2 \/ 2/);
   assert.match(app.innerHTML, /00:20/);
-  assert.match(spoken.at(-1), /Deuxième effort/);
+  assert.equal(spoken.at(-1), 'Changement de côté !');
   click({action:'pause'});
   now += 10000;
   await import('../app.js?split-timers-reload');
@@ -503,7 +502,7 @@ test('Split : deux chronos réglables, décomptes et reprise', async t => {
   now += 1000; interval();
   assert.match(app.innerHTML, /Temps de repos/);
   assert.deepEqual(JSON.parse(stored).runner.timeline.map(p => [p.type,p.duration]), [
-    ['prepare',3],['work',10],['work',20],['rest',5],['work',10],['work',20]
+    ['prepare',3],['work',20],['work',20],['rest',5],['work',20],['work',20]
   ]);
 });
 
@@ -512,7 +511,7 @@ test('Split pendant un effort : préserver le chrono actif et mettre à jour la 
   const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
   let now = 100000;
   let stored = JSON.stringify({sound:false,draft:{id:null,name:'Circuit',items:[
-    {exerciseId:null,sets:2,work:20,rest:5}
+    {exerciseId:null,sets:3,work:20,rest:5}
   ]}});
   const globals = {
     document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
@@ -534,16 +533,16 @@ test('Split pendant un effort : préserver le chrono actif et mettre à jour la 
   now += 8000;
   click({action:'toggle-runner-split',index:'0'});
   let runner = JSON.parse(stored).runner;
-  assert.deepEqual(runner.timeline.map(p => [p.type,p.duration]), [['prepare',3],['work',20],['rest',5],['work',10],['work',10]]);
+  assert.deepEqual(runner.timeline.map(p => [p.type,p.duration]), [['prepare',3],['work',20],['rest',5],['work',20],['work',20],['rest',5],['work',20],['work',20]]);
   assert.equal(runner.elapsed, 8);
   click({action:'skip'});
   click({action:'skip'});
-  click({action:'adjust-runner',index:'0',field:'workLeft',delta:'10'});
+  click({action:'adjust-runner',index:'0',field:'work',delta:'10'});
   runner = JSON.parse(stored).runner;
-  assert.deepEqual(runner.timeline.slice(-2).map(p => p.duration), [10,20]);
+  assert.deepEqual(runner.timeline.slice(3).map(p => p.duration), [20,20,5,30,30]);
   click({action:'toggle-runner-split',index:'0'});
   runner = JSON.parse(stored).runner;
-  assert.deepEqual(runner.timeline.slice(-1).map(p => p.duration), [10]);
+  assert.deepEqual(runner.timeline.slice(3).map(p => p.duration), [20,5,30]);
   assert.equal(JSON.parse(stored).draft.items[0].work, 20);
 });
 
@@ -580,6 +579,6 @@ test('migration de séance active : conservation du temps et des étapes modifi�
   assert.match(app.innerHTML, /id="timer-display" role="timer">00:25/);
   const runner = JSON.parse(stored).runner;
   assert.deepEqual(runner.timeline.map(p => [p.type,p.duration]), [['prepare',3],['work',20],['work',30],['rest',10],['work',25],['work',35]]);
-  assert.deepEqual(runner.items[0], {exerciseId:'0001',sets:2,work:25,rest:10,sides:true,workLeft:35});
+  assert.deepEqual(runner.items[0], {exerciseId:'0001',sets:2,work:25,rest:10,sides:true});
   assert.equal(JSON.parse(stored).draft.items[0].work, 20);
 });

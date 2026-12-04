@@ -134,8 +134,8 @@ function itemField(index, field, label, value, min, max, increment) {
   return `<label>${label}<span class="stepper"><button type="button" data-action="adjust" data-index="${index}" data-field="${field}" data-delta="-${increment}" aria-label="Diminuer ${label.toLowerCase()}" ${value <= min ? 'disabled' : ''}>−</button><input type="number" min="${min}" max="${max}" step="1" data-item="${index}" data-field="${field}" value="${value}" aria-label="${label}"><button type="button" data-action="adjust" data-index="${index}" data-field="${field}" data-delta="${increment}" aria-label="Augmenter ${label.toLowerCase()}" ${value >= max ? 'disabled' : ''}>+</button></span></label>`;
 }
 function effortFields(item, index, field, action) {
-  const toggle = `<button type="button" class="split-toggle" data-action="${action}" data-index="${index}" aria-pressed="${item.sides === true}" aria-label="${item.sides ? 'Désactiver' : 'Activer'} Split : ${escapeHtml(itemName(item))}">Split</button>`;
-  return `<div class="effort-with-split">${field('work',item.sides ? 'EFFORT 1 (SEC)' : 'EFFORT (SEC)',5,item.sides ? 600 : MAX_WORK)}${toggle}</div>${item.sides ? field('workLeft','EFFORT 2 (SEC)',5,600) : ''}`;
+  const toggle = `<button type="button" class="split-toggle" data-action="${action}" data-index="${index}" aria-pressed="${item.sides === true}" aria-label="${item.sides ? 'Désactiver' : 'Activer'} les deux côtés : ${escapeHtml(itemName(item))}" title="Deux côtés, même durée">↔</button>`;
+  return `<div class="effort-with-split">${field('work','EFFORT (SEC)',5,MAX_WORK)}${toggle}</div>`;
 }
 function exerciseImage(exercise, className) {
   const images = exercise.images || [];
@@ -314,12 +314,8 @@ function render() {
 }
 function setSplit(item, enabled) {
   if (enabled === !!item.sides) return;
-  if (enabled) Object.assign(item, cleanItem({...item, halfway:true}));
-  else {
-    item.work += item.workLeft;
-    delete item.sides;
-    delete item.workLeft;
-  }
+  if (enabled) item.sides = true;
+  else delete item.sides;
 }
 function syncSplit(item, exercise) {
   setSplit(item, isUnilateral(exercise));
@@ -394,7 +390,7 @@ function trackingEntries(items) {
     const unit = trackingUnit(byId(item.exerciseId));
     return {
       exerciseId:item.exerciseId, unit,
-      sets:Array.from({length:item.sets}, () => ({value:unit === 'seconds' ? item.work + (item.sides ? item.workLeft : 0) : item.reps > 0 ? item.reps : '', weight:''}))
+      sets:Array.from({length:item.sets}, () => ({value:unit === 'seconds' ? item.work * (item.sides ? 2 : 1) : item.reps > 0 ? item.reps : '', weight:''}))
     };
   });
 }
@@ -494,7 +490,7 @@ function announcePhase() {
     const next = r.timeline[r.index + 1];
     speak(!next ? 'Pause, prenez votre souffle.' : next.itemIndex === phase.itemIndex ? `Pause, prenez votre souffle. Prochaine série : ${next.set} sur ${next.sets}` : `Pause, prenez votre souffle. Ensuite : ${named(next)}`);
   }
-  else speak(phase.side === 'left' ? `Deuxième effort ! ${named(phase)}` : `C'est parti ! ${named(phase)}`);
+  else speak(phase.side === 'left' ? 'Changement de côté !' : `C'est parti ! ${named(phase)}`);
 }
 function updateCountdown(r) {
   const phase = r.timeline[r.index];
@@ -555,6 +551,9 @@ function rebuildRunnerTail(runner) {
     let anchor = rebuilt.findIndex(other => other.type === 'work' && sameSet(other));
     if (rebuilt[anchor]?.side === 'right' && phase.side !== 'right') anchor++;
     tail = rebuilt.slice(anchor + 1);
+    if (phase.side === 'right' && tail[0]?.side === 'left' && sameSet(tail[0])) {
+      tail[0] = {...tail[0], duration:phase.duration};
+    }
   } else {
     const nextWork = runner.timeline.slice(runner.index + 1).find(next => next.type === 'work');
     const nextIndex = nextWork ? rebuilt.findIndex(next => next.type === 'work' && next.itemIndex === nextWork.itemIndex && next.set === nextWork.set) : -1;
@@ -569,12 +568,11 @@ function canAdjustRunnerItem(runner, index) {
 }
 function adjustRunnerTiming(itemIndex, field, delta) {
   const runner = state.runner;
-  if (!runner || !['work','workLeft','rest'].includes(field) || !Number.isInteger(delta) || Math.abs(delta) !== 10) return;
+  if (!runner || !['work','rest'].includes(field) || !Number.isInteger(delta) || Math.abs(delta) !== 10) return;
   if (!runner.paused) tick();
   if (!canAdjustRunnerItem(runner, itemIndex)) return;
   const item = runner.items[itemIndex];
-  if (field === 'workLeft' && !item.sides) return;
-  const [min,max] = field === 'rest' ? [0,300] : [5,item.sides ? 600 : MAX_WORK];
+  const [min,max] = field === 'rest' ? [0,300] : [5,MAX_WORK];
   const value = Math.max(min, Math.min(max, item[field] + delta));
   if (value === item[field]) return;
   item[field] = value;
@@ -697,9 +695,8 @@ app.addEventListener('click', event => {
     case 'adjust': {
       const item = state.draft.items[index];
       const field = button.dataset.field;
-      const bounds = {sets:[1,MAX_SETS], work:[5,item?.sides ? 600 : MAX_WORK], workLeft:[5,600], rest:[0,300]};
+      const bounds = {sets:[1,MAX_SETS], work:[5,MAX_WORK], rest:[0,300]};
       if (!item || !bounds[field]) break;
-      if (field === 'workLeft' && !item.sides) break;
       const [min,max] = bounds[field];
       item[field] = Math.max(min, Math.min(max, (item[field] ?? 0) + Number(button.dataset.delta)));
       persist(); render(); break;
@@ -866,11 +863,12 @@ app.addEventListener('change', event => {
   if (target.dataset.item !== undefined) {
     const item = state.draft.items[Number(target.dataset.item)];
     const field = target.dataset.field;
+    if (!item || !['sets','work','rest'].includes(field)) return;
     const value = Number(target.value);
     const candidate = {...item,[field]:value};
     if (!target.value || !validateItem(candidate)) {
       target.value = item[field];
-      notify(`Valeurs autorisées : 1 à ${MAX_SETS} séries, 5 à ${item.sides ? 600 : MAX_WORK} secondes par effort et 0 à 300 secondes de repos.`);
+      notify(`Valeurs autorisées : 1 à ${MAX_SETS} séries, 5 à ${MAX_WORK} secondes par effort et 0 à 300 secondes de repos.`);
     } else { item[field] = value; persist(); render(); }
   }
 });

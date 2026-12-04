@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { exercises, exerciseById, EQUIPMENT_GROUPS } from '../exercises.js';
 import { EQUIPMENT_FILTERS, equipmentFilterFor } from '../equipment-audit.js';
 import data from '../repdb-data.js';
-import { BODY_PART_FILTERS, matchesExercise, generateSession, automaticReplacement, recommend, validateItem, exportSession, importSession, makeTimeline, isUnilateral, locatePhase, formatTime, trackingUnit, MAX_SETS } from '../core.js';
+import { BODY_PART_FILTERS, matchesExercise, generateSession, automaticReplacement, recommend, validateItem, exportSession, importSession, makeTimeline, isUnilateral, locatePhase, formatTime, trackingUnit, MAX_SETS, MAX_WORK } from '../core.js';
 
 test('unité proposée pour les exercices statiques et dynamiques', () => {
   for (const id of ['repdb:plank','repdb:90-90-hold','repdb:wall-sit','repdb:dead-hang','repdb:childs-pose']) {
@@ -244,19 +244,20 @@ test('détection des mouvements unilatéraux', () => {
 test('chronologie Split : deux efforts, migration et import', () => {
   const items = [{exerciseId:'a',sets:2,work:10,workLeft:15,sides:true,rest:5},{exerciseId:'b',sets:1,work:20,rest:0}];
   assert.deepEqual(makeTimeline(items, false, 3).map(p => [p.type,p.itemIndex,p.set,p.side,p.duration]), [
-    ['prepare',0,1,undefined,3],['work',0,1,'right',10],['work',0,1,'left',15],['rest',0,1,undefined,5],
-    ['work',0,2,'right',10],['work',0,2,'left',15],['rest',0,2,undefined,5],['work',1,1,undefined,20]
+    ['prepare',0,1,undefined,3],['work',0,1,'right',10],['work',0,1,'left',10],['rest',0,1,undefined,5],
+    ['work',0,2,'right',10],['work',0,2,'left',10],['rest',0,2,undefined,5],['work',1,1,undefined,20]
   ]);
   assert.deepEqual(makeTimeline([], false, 3), []);
   assert.ok(validateItem(items[0]));
   assert.ok(!validateItem({...items[0],workLeft:4}));
-  assert.ok(!validateItem({...items[0],workLeft:undefined}));
+  assert.ok(validateItem({...items[0],workLeft:undefined}));
   const session = {name:'Côtés',items:items.map((item, i) => ({...item,exerciseId:i ? '0001' : 'repdb:side-plank'}))};
-  assert.deepEqual(importSession(exportSession(session), exerciseById).items[0], {exerciseId:'repdb:side-plank',sets:2,work:10,rest:5,sides:true,workLeft:15});
+  assert.deepEqual(importSession(exportSession(session), exerciseById).items[0], {exerciseId:'repdb:side-plank',sets:2,work:10,rest:5,sides:true});
   assert.ok(!validateItem({...items[1],halfway:'oui'}));
   const legacy = {...items[1],exerciseId:'0001',work:21,halfway:true};
-  assert.deepEqual(importSession(JSON.stringify({format:'fitness-maker-session',version:1,name:'Ancien',items:[legacy]}), exerciseById).items[0], {exerciseId:'0001',sets:1,work:11,rest:0,sides:true,workLeft:10});
+  assert.deepEqual(importSession(JSON.stringify({format:'fitness-maker-session',version:1,name:'Ancien',items:[legacy]}), exerciseById).items[0], {exerciseId:'0001',sets:1,work:11,rest:0,sides:true});
   assert.deepEqual(makeTimeline([{...legacy,work:5}]).map(p => p.duration), [5,5]);
+  assert.deepEqual(makeTimeline([{...items[1],work:MAX_WORK,sides:true}]).map(p => p.duration), [MAX_WORK,MAX_WORK]);
 });
 test('générateur : durée exacte conservée avec les exercices unilatéraux', () => {
   const filters = {search:'single', equipmentGroups:EQUIPMENT_FILTERS.map(([id]) => id)};
