@@ -142,7 +142,7 @@ function effortFields(item, index, field, action) {
 }
 function exerciseImage(exercise, className) {
   const images = exercise.images || [];
-  return `<div class="exercise-images ${className}">${images.length ? images.map((image,index) => `<div class="exercise-image"><img src="${escapeHtml(image)}" alt="${escapeHtml(exercise.name)} : image ${index + 1} sur ${images.length}" loading="lazy"><span>Image indisponible</span></div>`).join('') : '<div class="exercise-image"><span>Image indisponible</span></div>'}</div>`;
+  return `<div class="exercise-images ${className}${images.length === 2 ? ' alternating-images' : ''}">${images.length ? images.map((image,index) => `<div class="exercise-image"><img src="${escapeHtml(image)}" alt="${escapeHtml(exercise.name)} : image ${index + 1} sur ${images.length}" loading="lazy"><span>Image indisponible</span></div>`).join('') : '<div class="exercise-image"><span>Image indisponible</span></div>'}</div>`;
 }
 function card(exercise, rec) {
   const favorite = state.favorites.includes(exercise.id);
@@ -889,7 +889,14 @@ app.addEventListener('change', event => {
 });
 app.addEventListener('error', event => {
   if (event.target.matches?.('.card-image')) event.target.hidden = true;
-  else if (event.target.matches?.('.exercise-image img')) event.target.hidden = true;
+  else if (event.target.matches?.('.exercise-image img')) {
+    event.target.hidden = true;
+    const image = event.target.parentElement;
+    const group = image.parentElement;
+    image.classList.add('failed-image');
+    group.classList.add('image-failed');
+    if (!group.querySelector('img:not([hidden])')) group.classList.add('all-images-failed');
+  }
   else if (event.target.matches?.('.detail-images img')) {
     event.target.alt = 'Image indisponible : vérifiez votre connexion Internet.';
     event.target.classList.add('image-unavailable');

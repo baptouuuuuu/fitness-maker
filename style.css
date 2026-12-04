@@ -236,3 +236,35 @@ footer{display:grid;gap:6px;line-height:1.5}
   .runner-stage-rest .runner-previous-image{height:24px}
   .runner-stage-rest .runner-detail{padding:0}
 }
+
+.alternating-images,.session-item .item-image.alternating-images{display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);gap:0;overflow:hidden}
+.alternating-images .exercise-image{grid-area:1/1;width:100%;height:100%;animation:exercise-flip 1.4s steps(1) infinite}
+.alternating-images .exercise-image:nth-child(2){animation-delay:-.7s}
+@keyframes exercise-flip{0%{opacity:1}50%{opacity:0}}
+.alternating-images.image-failed .exercise-image{animation:none}
+.alternating-images.image-failed .failed-image{display:none}
+.alternating-images.all-images-failed .exercise-image:first-child{display:flex}
+@media(prefers-reduced-motion:reduce){
+  .alternating-images .exercise-image{animation:none}
+  .alternating-images:not(.image-failed) .exercise-image:nth-child(2){display:none}
+}
+
+.runner-page .runner-stage{grid-template-columns:minmax(140px,.45fr) minmax(0,1fr)}
+.runner-page .runner-image{width:100%;height:clamp(240px,45vh,500px)}
+.runner-page .runner-stage-rest{grid-template-columns:minmax(0,1fr);gap:12px}
+.runner-stage-rest .runner-previous,.runner-stage-rest .timer-ring,.runner-stage-rest .runner-next{grid-column:1;grid-row:auto}
+.runner-stage-rest .runner-previous{display:block;width:min(100%,600px);justify-self:center}
+.runner-stage-rest .runner-previous-header{flex-direction:row;text-align:left}
+.runner-stage-rest .runner-previous-header>div:last-child{gap:4px}
+.runner-page .runner-stage-rest .runner-previous-image{width:100px;height:70px}
+.runner-stage-rest .runner-next{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:6px}
+.runner-stage-rest .runner-next>:not(.runner-timing),.runner-stage-rest .runner-next>.runner-timing{grid-column:auto;grid-row:auto}
+.runner-page .runner-stage-rest .runner-image{height:clamp(220px,40vh,440px)}
+.runner-stage-rest .runner-timing .item-fields .stepper{width:126px}
+.runner-stage-rest .runner-timing .stepper button{flex-basis:38px}
+@media(max-width:600px){
+  .runner-page .runner-stage{grid-template-columns:minmax(0,1fr)}
+  .runner-page .runner-image{height:clamp(220px,42vh,420px)}
+  .runner-page .runner-stage-rest .runner-image{height:clamp(220px,40vh,380px)}
+  .runner-page .runner-stage-rest .runner-previous-image{width:80px;height:60px}
+}
