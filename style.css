@@ -361,3 +361,9 @@ footer{display:grid;gap:6px;line-height:1.5}
 .log-line>div:first-child strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .log-line .log-actions{flex:none;flex-wrap:nowrap;margin-top:0;gap:4px 10px}
 .log-line .log-actions .text-button{white-space:nowrap}
+/* Titre et accroche masqués pendant la séance pour gagner de la place */
+.runner-screen .runner-page:not(.runner-done) .runner-header .eyebrow{display:none}
+.runner-screen .runner-page:not(.runner-done) .runner-header h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.runner-screen .runner-page .runner-stage .runner-image{max-width:250px;max-height:28dvh}
+.runner-screen .runner-page .upcoming-item{flex:0 0 76px}
+.runner-screen .runner-page .upcoming-image{height:36px}
