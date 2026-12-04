@@ -345,7 +345,7 @@ test('préparation, côtés droite puis gauche et annonce du prochain exercice',
   assert.match(app.innerHTML, /À SUIVRE/);
 });
 
-test('pause entre deux séries : seul le prochain exercice est montré, jamais celui qui vient d’être fait', async t => {
+test('pause : prochain exercice en grand et exercice terminé en petit', async t => {
   const handlers = {};
   const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
   let now = 100000;
@@ -374,16 +374,67 @@ test('pause entre deux séries : seul le prochain exercice est montré, jamais c
   click({action:'start'});
   now += 23000; interval();
   assert.match(app.innerHTML, /Temps de repos/);
-  assert.match(app.innerHTML, /PROCHAINE SÉRIE/);
   const modal = app.innerHTML.slice(app.innerHTML.indexOf('runner-overlay'));
-  assert.doesNotMatch(modal, /runner-current|Muscle Ups|Blocs suivants/);
+  assert.match(modal, /À SUIVRE[\s\S]*runner-image[\s\S]*Muscle Ups[\s\S]*Série 2 \/ 2/);
+  assert.match(modal, /runner-previous-image[\s\S]*EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*Série 1 \/ 2/);
+  assert.doesNotMatch(modal, /Blocs suivants/);
   now += 7500; interval();
   now += 3000; interval();
   now += 20000; interval();
   assert.match(app.innerHTML, /Temps de repos/);
   assert.match(app.innerHTML, /À SUIVRE/);
   assert.match(app.innerHTML, /3\/4 sit-up/);
-  assert.doesNotMatch(app.innerHTML.slice(app.innerHTML.indexOf('runner-overlay')), /Muscle Ups/);
+  const secondModal = app.innerHTML.slice(app.innerHTML.indexOf('runner-overlay'));
+  assert.match(secondModal, /EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*À SUIVRE[\s\S]*3\/4 sit-up/);
+});
+
+test('pendant le repos les réglages des deux blocs modifient seulement leurs prochaines étapes', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let now = 100000;
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Circuit', alternate:true, items:[
+    {exerciseId:'repdb:isometric-split-squat', sets:2, work:20, rest:10},
+    {exerciseId:'0001', sets:2, work:30, rest:10}
+  ]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
+    confirm:() => true, setInterval:() => 1, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  const originalNow = Date.now;
+  Date.now = () => now;
+  t.after(() => { Date.now = originalNow; });
+  await import('../app.js?rest-both-controls');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({action:'start'});
+  now += 25000;
+  click({action:'adjust-runner', index:'0', field:'work', delta:'10'});
+  click({action:'adjust-runner', index:'0', field:'rest', delta:'10'});
+  click({action:'toggle-runner-sides', index:'0'});
+  click({action:'adjust-runner', index:'1', field:'work', delta:'10'});
+  click({action:'adjust-runner', index:'1', field:'rest', delta:'10'});
+  const runner = JSON.parse(stored).runner;
+  assert.equal(runner.elapsed, 25);
+  assert.deepEqual(runner.timeline.map(p => [p.type,p.itemIndex,p.side,p.duration]), [
+    ['prepare',0,undefined,3],['work',0,undefined,20],['rest',0,undefined,10],
+    ['work',1,undefined,40],['rest',1,undefined,20],
+    ['work',0,'right',30],['work',0,'left',30],['rest',0,undefined,20],['work',1,undefined,40]
+  ]);
+  assert.match(app.innerHTML, /Adapter le prochain bloc[\s\S]*data-index="1"/);
+  assert.match(app.innerHTML, /Adapter le bloc terminé[\s\S]*data-index="0"/);
+  await import('../app.js?rest-both-controls-reload');
+  click({action:'resume'});
+  assert.match(app.innerHTML, /Temps de repos/);
+  assert.equal(JSON.parse(stored).runner.timeline[2].duration, 10);
+  click({action:'skip'});
+  assert.match(app.innerHTML, /3\/4 sit-up/);
+  assert.match(app.innerHTML, /00:40/);
 });
 
 test('le décompte reste affiché à chaque tick, y compris après reprise d’une séance', async t => {

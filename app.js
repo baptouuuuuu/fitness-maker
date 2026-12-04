@@ -174,13 +174,11 @@ function detailModal() {
   const exercise = byId(state.detail);
   return `<div class="overlay detail-overlay"><section class="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title"><button class="close" data-action="close-detail" aria-label="Fermer">×</button><div class="detail-art">${exerciseImage(exercise,'detail-images')}</div><div class="detail-content"><div class="eyebrow muted">${exercise.category} · ${exercise.equipmentDetail}</div><h2 id="detail-title">${escapeHtml(exercise.name)}</h2><div class="tags">${exercise.muscles.map(m => `<span>${escapeHtml(m)}</span>`).join('')}${exercise.mobility ? '<span>Étirements / mobilité</span>' : ''}</div><h3>Le mouvement, étape par étape</h3><ol>${exercise.steps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>${state.runner && state.runnerVisible ? '<p>Le chronomètre continue pendant la consultation.</p>' : `<button class="primary full" data-action="add" data-id="${exercise.id}">${state.replaceIndex !== null ? '↺ Choisir cet exercice' : '＋ Ajouter à ma séance'}</button>`}</div></section></div>`;
 }
-function runnerTimingControls(runner, phase, done) {
-  if (done) return '';
-  const target = phase.type === 'rest' ? runner.timeline[runner.index + 1] : phase;
-  const index = target.itemIndex;
+function runnerTimingControls(runner, index, title) {
   const item = runner.items[index];
-  const field = (name,label,min,max) => `<label>${label}<span class="stepper"><button type="button" data-action="adjust-runner" data-index="${index}" data-field="${name}" data-delta="-10" aria-label="Diminuer ${label.toLowerCase()}" ${item[name] <= min ? 'disabled' : ''}>−</button><strong>${item[name]}</strong><button type="button" data-action="adjust-runner" data-index="${index}" data-field="${name}" data-delta="10" aria-label="Augmenter ${label.toLowerCase()}" ${item[name] >= max ? 'disabled' : ''}>+</button></span></label>`;
-  return `<section class="runner-timing"><h3>Adapter ${phase.type === 'rest' ? 'le prochain bloc' : 'ce bloc'}</h3>${item.exerciseId !== null ? `<button class="secondary sides-toggle" data-action="toggle-runner-sides" data-index="${index}" aria-pressed="${item.sides === true}">⇆ Droite puis gauche : ${item.sides ? 'activé' : 'désactivé'}</button>` : ''}<div class="item-fields">${item.sides ? `${field('work','EFFORT DROITE (SEC)',5,600)}${field('workLeft','EFFORT GAUCHE (SEC)',5,600)}` : field('work','EFFORT (SEC)',5,600)}${field('rest','REPOS (SEC)',0,300)}</div><p>Les réglages changent uniquement les prochaines étapes de ce bloc.</p></section>`;
+  const name = escapeHtml(itemName(item));
+  const field = (fieldName,label,min,max) => `<label>${label}<span class="stepper"><button type="button" data-action="adjust-runner" data-index="${index}" data-field="${fieldName}" data-delta="-10" aria-label="Diminuer ${label.toLowerCase()} : ${name}" ${item[fieldName] <= min ? 'disabled' : ''}>−</button><strong>${item[fieldName]}</strong><button type="button" data-action="adjust-runner" data-index="${index}" data-field="${fieldName}" data-delta="10" aria-label="Augmenter ${label.toLowerCase()} : ${name}" ${item[fieldName] >= max ? 'disabled' : ''}>+</button></span></label>`;
+  return `<section class="runner-timing"><h3>${title}</h3>${item.exerciseId !== null ? `<button class="secondary sides-toggle" data-action="toggle-runner-sides" data-index="${index}" aria-pressed="${item.sides === true}">⇆ Droite puis gauche : ${item.sides ? 'activé' : 'désactivé'}</button>` : ''}<div class="item-fields">${item.sides ? `${field('work','EFFORT DROITE (SEC)',5,600)}${field('workLeft','EFFORT GAUCHE (SEC)',5,600)}` : field('work','EFFORT (SEC)',5,600)}${field('rest','REPOS (SEC)',0,300)}</div><p>Les réglages changent uniquement les prochaines étapes de ce bloc.</p></section>`;
 }
 function runnerModal() {
   const runner = state.runner;
@@ -199,9 +197,11 @@ function runnerModal() {
   const title = done ? 'Bravo, vous l’avez fait !' : working ? escapeHtml(itemName(phase)) : phase.type === 'prepare' ? 'Préparez-vous' : 'Temps de repos';
   const eyebrow = done ? 'SÉANCE TERMINÉE' : working ? 'C’EST À VOUS' : phase.type === 'prepare' ? 'ON SE PRÉPARE' : 'REPRENEZ VOTRE SOUFFLE';
   const setsLine = done || phase.type === 'prepare' ? '' : `<div class="runner-sets">${working ? `Série <strong>${phase.set} / ${phase.sets}</strong>${side ? ` · <strong class="runner-side">${side}</strong>` : ''}` : `Séries terminées <strong>${phase.set} / ${phase.sets}</strong>`}</div>`;
-  const sameBlock = phase?.type === 'rest' && target && phase && target.itemIndex === phase.itemIndex;
-  const currentBlock = sameBlock ? `<div class="runner-next"><small class="runner-next-label">PROCHAINE SÉRIE</small><strong>${target.set} / ${target.sets}${side ? ` · ${side}` : ''}</strong></div>` : exercise ? `<div class="runner-current ${working ? '' : 'runner-next'}">${working ? '' : `<small class="runner-next-label">${nextLabel}</small>`}${exerciseImage(exercise,'runner-image')}<strong>${escapeHtml(exercise.name)}</strong>${working ? '' : `<span class="runner-next-detail">Série ${target.set} / ${target.sets}${side ? ` · ${side}` : ''}</span>`}<button class="text-button runner-detail" data-action="detail" data-id="${escapeHtml(exercise.id)}">Voir l’exercice ↗</button></div>` : '';
-  return `<div class="overlay runner-overlay"><section class="modal runner" role="dialog" aria-modal="true" aria-labelledby="runner-title"><button class="close" data-action="${done ? 'stop' : 'leave-runner'}" aria-label="${done ? 'Terminer la séance' : 'Quitter et reprendre plus tard'}">×</button><div class="eyebrow"><span></span> ${eyebrow}</div><h2 id="runner-title">${title}</h2>${setsLine}<div class="timer-ring ${phase?.type === 'rest' || phase?.type === 'prepare' ? 'rest' : ''} ${counting ? 'counting' : ''}"><span id="timer-display" role="timer">${counting ? Math.max(1, Math.ceil(runner.remaining)) : formatTime(runner.remaining)}</span><small>${done ? 'BIEN JOUÉ' : runner.paused ? 'EN PAUSE' : working ? 'EFFORT' : phase.type === 'prepare' ? 'PRÉPARATION' : 'REPOS'}</small></div>${currentBlock}${runnerTimingControls(runner,phase,done)}<div class="runner-progress"><label for="session-progress">Progression de la séance ${done ? '· terminée' : `· bloc ${phase.itemIndex + 1} / ${runner.items.length}`}</label><progress id="session-progress" max="${total}" value="${elapsed}"></progress><small>Étape ${done ? runner.timeline.length : runner.index + 1} / ${runner.timeline.length}</small></div>${done ? '<button class="primary" data-action="log-from-runner">Ajouter au suivi</button><button class="secondary" data-action="stop">Terminer</button>' : `<div class="runner-actions"><button class="secondary" data-action="background-runner">Mettre en arrière-plan</button><button class="secondary" data-action="pause">${runner.paused ? '▶ Reprendre' : 'Ⅱ Pause'}</button><button class="text-button" data-action="skip">Passer l’étape ↗</button><button class="text-button" data-action="skip-exercise">${runner.alternate ? 'Passer à la série suivante' : 'Passer l’exercice'} ↗</button></div>${upcoming.length && working ? `<div class="runner-upcoming"><h3>Blocs suivants</h3><div class="upcoming-list">${upcoming.map(item => { const e = byId(item.exerciseId); return `<div class="upcoming-item">${e ? exerciseImage(e,'upcoming-image') : ''}<span>${escapeHtml(itemName(item))}</span></div>`; }).join('')}</div>` : ''}`}</section></div>`;
+  const currentBlock = target ? `<div class="runner-current ${working ? '' : 'runner-next'}">${working ? '' : `<small class="runner-next-label">${nextLabel}</small>`}${exercise ? exerciseImage(exercise,'runner-image') : ''}<strong>${escapeHtml(itemName(target))}</strong>${working ? '' : `<span class="runner-next-detail">Série ${target.set} / ${target.sets}${side ? ` · ${side}` : ''}</span>`}${exercise ? `<button class="text-button runner-detail" data-action="detail" data-id="${escapeHtml(exercise.id)}">Voir l’exercice ↗</button>` : ''}${runnerTimingControls(runner,target.itemIndex,phase.type === 'rest' ? 'Adapter le prochain bloc' : 'Adapter ce bloc')}</div>` : '';
+  const previousExercise = phase?.type === 'rest' && byId(phase.exerciseId);
+  const previousBlock = phase?.type === 'rest' ? `<section class="runner-previous"><div class="runner-previous-header">${previousExercise ? exerciseImage(previousExercise,'runner-previous-image') : ''}<div><small>EXERCICE TERMINÉ</small><strong>${escapeHtml(itemName(phase))}</strong><span>Série ${phase.set} / ${phase.sets}</span></div></div></section>` : '';
+  const previousControls = phase?.type === 'rest' ? runnerTimingControls(runner,phase.itemIndex,'Adapter le bloc terminé') : '';
+  return `<div class="overlay runner-overlay"><section class="modal runner" role="dialog" aria-modal="true" aria-labelledby="runner-title"><button class="close" data-action="${done ? 'stop' : 'leave-runner'}" aria-label="${done ? 'Terminer la séance' : 'Quitter et reprendre plus tard'}">×</button><div class="eyebrow"><span></span> ${eyebrow}</div><h2 id="runner-title">${title}</h2>${setsLine}<div class="timer-ring ${phase?.type === 'rest' || phase?.type === 'prepare' ? 'rest' : ''} ${counting ? 'counting' : ''}"><span id="timer-display" role="timer">${counting ? Math.max(1, Math.ceil(runner.remaining)) : formatTime(runner.remaining)}</span><small>${done ? 'BIEN JOUÉ' : runner.paused ? 'EN PAUSE' : working ? 'EFFORT' : phase.type === 'prepare' ? 'PRÉPARATION' : 'REPOS'}</small></div>${previousBlock}${currentBlock}${previousControls}<div class="runner-progress"><label for="session-progress">Progression de la séance ${done ? '· terminée' : `· bloc ${phase.itemIndex + 1} / ${runner.items.length}`}</label><progress id="session-progress" max="${total}" value="${elapsed}"></progress><small>Étape ${done ? runner.timeline.length : runner.index + 1} / ${runner.timeline.length}</small></div>${done ? '<button class="primary" data-action="log-from-runner">Ajouter au suivi</button><button class="secondary" data-action="stop">Terminer</button>' : `<div class="runner-actions"><button class="secondary" data-action="background-runner">Mettre en arrière-plan</button><button class="secondary" data-action="pause">${runner.paused ? '▶ Reprendre' : 'Ⅱ Pause'}</button><button class="text-button" data-action="skip">Passer l’étape ↗</button><button class="text-button" data-action="skip-exercise">${runner.alternate ? 'Passer à la série suivante' : 'Passer l’exercice'} ↗</button></div>${upcoming.length && working ? `<div class="runner-upcoming"><h3>Blocs suivants</h3><div class="upcoming-list">${upcoming.map(item => { const e = byId(item.exerciseId); return `<div class="upcoming-item">${e ? exerciseImage(e,'upcoming-image') : ''}<span>${escapeHtml(itemName(item))}</span></div>`; }).join('')}</div>` : ''}`}</section></div>`;
 }
 let exerciseOptions;
 const exerciseDatalist = () => exerciseOptions ||= `<datalist id="exercise-names">${exercises.map(e => `<option value="${escapeHtml(e.name)}"></option>`).join('')}</datalist>`;
@@ -567,13 +567,16 @@ function rebuildRunnerTail(runner, changedIndex, toggled) {
   }
   runner.timeline = [...runner.timeline.slice(0,runner.index + 1), ...tail];
 }
+function canAdjustRunnerItem(runner, index) {
+  const phase = runner.timeline[runner.index];
+  return !!phase && (phase.itemIndex === index ||
+    (phase.type === 'rest' && runner.timeline[runner.index + 1]?.itemIndex === index));
+}
 function adjustRunnerTiming(itemIndex, field, delta) {
   const runner = state.runner;
   if (!runner || !['work','workLeft','rest'].includes(field) || !Number.isInteger(delta) || Math.abs(delta) !== 10) return;
   if (!runner.paused) tick();
-  const phase = runner.timeline[runner.index];
-  const target = phase?.type === 'rest' ? runner.timeline[runner.index + 1] : phase;
-  if (!target || target.itemIndex !== itemIndex) return;
+  if (!canAdjustRunnerItem(runner, itemIndex)) return;
   const item = runner.items[itemIndex];
   if (field === 'workLeft' && !item.sides) return;
   const [min,max] = field === 'rest' ? [0,300] : [5,600];
@@ -669,9 +672,8 @@ app.addEventListener('click', event => {
       if (!runner) break;
       if (!runner.paused) tick();
       const phase = runner.timeline[runner.index];
-      const target = phase?.type === 'rest' ? runner.timeline[runner.index + 1] : phase;
       const item = runner.items[index];
-      if (!target || target.itemIndex !== index || !item || item.exerciseId === null) break;
+      if (!canAdjustRunnerItem(runner, index) || !item || item.exerciseId === null) break;
       const announceRight = phase.type === 'work' && !item.sides && !phase.side;
       setSides(item, item.sides !== true);
       rebuildRunnerTail(runner, index, true);
