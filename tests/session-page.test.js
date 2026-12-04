@@ -253,7 +253,7 @@ test('les temps ajustés pendant la séance ne changent que les prochaines étap
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
   click({action:'start'});
-  assert.match(app.innerHTML, /Adapter les prochaines séries/);
+  assert.match(app.innerHTML, /Adapter ce bloc/);
   now += 5000;
   click({action:'adjust-runner', index:'0', field:'rest', delta:'10'});
   click({action:'adjust-runner', index:'0', field:'work', delta:'10'});
@@ -384,4 +384,120 @@ test('pause entre deux séries : seul le prochain exercice est montré, jamais c
   assert.match(app.innerHTML, /À SUIVRE/);
   assert.match(app.innerHTML, /3\/4 sit-up/);
   assert.doesNotMatch(app.innerHTML.slice(app.innerHTML.indexOf('runner-overlay')), /Muscle Ups/);
+});
+
+test('le décompte reste affiché à chaque tick, y compris après reprise d’une séance', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  const ring = {counting:false, classList:{toggle(name, on) { ring.counting = on; }}};
+  const display = {textContent:'', closest:() => ring};
+  let now = 100000;
+  let interval;
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Décompte', items:[
+    {exerciseId:'0001', sets:2, work:5, rest:5}
+  ]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : selector === '#timer-display' ? display : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
+    confirm:() => true, setInterval:handler => { interval = handler; return 1; }, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  const originalNow = Date.now;
+  Date.now = () => now;
+  t.after(() => { Date.now = originalNow; });
+  await import('../app.js?countdown-ticks');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({action:'start'});
+  for (const [advance, expected] of [[200,'3'],[1000,'2'],[1000,'1']]) {
+    now += advance; interval();
+    assert.equal(display.textContent, expected);
+    assert.equal(ring.counting, true);
+  }
+  now += 5800; interval();
+  now += 2000; interval();
+  assert.equal(display.textContent, '3');
+  await import('../app.js?countdown-ticks-reload');
+  click({action:'resume'});
+  now += 1000; interval();
+  assert.equal(display.textContent, '2');
+  now += 1000; interval();
+  assert.equal(display.textContent, '1');
+  now += 1000; interval();
+  assert.equal(ring.counting, false);
+});
+
+test('droite et gauche modifiables pendant une séance existante et conservés au rechargement', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let now = 100000;
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Ancienne séance', items:[
+    {exerciseId:'repdb:isometric-split-squat', sets:2, work:20, rest:10},
+    {exerciseId:'0001', sets:1, work:15, rest:0}
+  ]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
+    confirm:() => true, setInterval:() => 1, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  const originalNow = Date.now;
+  Date.now = () => now;
+  t.after(() => { Date.now = originalNow; });
+  await import('../app.js?toggle-runner-sides');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({action:'start'});
+  now += 8000;
+  click({action:'toggle-runner-sides', index:'0'});
+  click({action:'adjust-runner', index:'0', field:'workLeft', delta:'10'});
+  let runner = JSON.parse(stored).runner;
+  assert.equal(runner.elapsed, 8);
+  assert.deepEqual(runner.timeline.map(p => [p.type,p.side,p.duration]), [
+    ['prepare',undefined,3],['work','right',20],['work','left',30],['rest',undefined,10],
+    ['work','right',20],['work','left',30],['rest',undefined,10],['work',undefined,15]
+  ]);
+  assert.equal(JSON.parse(stored).draft.items[0].sides, undefined);
+  await import('../app.js?toggle-runner-sides-reload');
+  click({action:'resume'});
+  assert.match(app.innerHTML, /côté droit/);
+  assert.match(app.innerHTML, /EFFORT GAUCHE/);
+  click({action:'skip'});
+  assert.match(app.innerHTML, /côté gauche/);
+  click({action:'toggle-runner-sides', index:'0'});
+  runner = JSON.parse(stored).runner;
+  assert.deepEqual(runner.timeline.map(p => [p.type,p.side,p.duration]), [
+    ['prepare',undefined,3],['work','right',20],['work','left',30],['rest',undefined,10],
+    ['work',undefined,20],['rest',undefined,10],['work',undefined,15]
+  ]);
+  await import('../app.js?toggle-runner-sides-disabled-reload');
+  click({action:'resume'});
+  assert.match(app.innerHTML, /côté gauche/);
+  click({action:'skip'});
+  assert.match(app.innerHTML, /Adapter le prochain bloc/);
+  click({action:'toggle-runner-sides', index:'0'});
+  runner = JSON.parse(stored).runner;
+  assert.deepEqual(runner.timeline.slice(4,6).map(p => [p.side,p.duration]), [['right',20],['left',20]]);
+  click({action:'skip'});
+  click({action:'skip'});
+  click({action:'skip'});
+  assert.match(app.innerHTML, /data-action="toggle-runner-sides" data-index="1"/);
+  click({action:'toggle-runner-sides', index:'1'});
+  click({action:'adjust-runner', index:'1', field:'workLeft', delta:'10'});
+  runner = JSON.parse(stored).runner;
+  assert.deepEqual(runner.timeline.slice(-2).map(p => [p.side,p.duration]), [['right',15],['left',25]]);
+  await import('../app.js?toggle-runner-next-reload');
+  click({action:'resume'});
+  assert.match(app.innerHTML, /Temps de repos/);
+  assert.match(app.innerHTML, /EFFORT GAUCHE/);
+  click({action:'skip'});
+  assert.match(app.innerHTML, /côté droit/);
 });

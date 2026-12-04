@@ -234,7 +234,7 @@ test('les filtres de génération survivent à un export et import, les anciens 
   assert.deepEqual(importSession(exportSession(legacySession), exerciseById), legacySession);
 });
 test('détection des mouvements unilatéraux', () => {
-  for (const id of ['repdb:single-arm-db-row','repdb:side-plank','repdb:pistol-squat','repdb:reverse-lunge','repdb:pigeon-stretch']) {
+  for (const id of ['repdb:single-arm-db-row','repdb:side-plank','repdb:pistol-squat','repdb:reverse-lunge','repdb:pigeon-stretch','repdb:isometric-split-squat']) {
     assert.ok(isUnilateral(exerciseById(id)), id);
   }
   for (const id of ['repdb:push-up','repdb:plank','repdb:walking-lunge','repdb:plyo-lunge','0001']) {
