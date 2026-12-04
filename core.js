@@ -106,7 +106,7 @@ export function validateItem(item) {
 }
 
 export function exportSession(session) {
-  return JSON.stringify({format:'fitness-maker-session', version:1, name:session.name, items:session.items.map(({exerciseId, sets, reps, work, rest}) => ({exerciseId, sets, ...(reps === undefined ? {} : {reps}), work, rest})), ...(validGenerationFilters(session.generationFilters) ? {generationFilters:session.generationFilters} : {})}, null, 2);
+  return JSON.stringify({format:'fitness-maker-session', version:1, name:session.name, items:session.items.map(({exerciseId, sets, reps, work, rest}) => ({exerciseId, sets, ...(reps === undefined ? {} : {reps}), work, rest})), ...(session.alternate === true ? {alternate:true} : {}), ...(validGenerationFilters(session.generationFilters) ? {generationFilters:session.generationFilters} : {})}, null, 2);
 }
 
 export function importSession(text, exerciseById) {
@@ -116,21 +116,31 @@ export function importSession(text, exerciseById) {
   if (!data || typeof data !== 'object' || Array.isArray(data) || data.format !== 'fitness-maker-session' || data.version !== 1 ||
       typeof data.name !== 'string' || !data.name.trim() || data.name.length > 80 ||
       !Array.isArray(data.items) || !data.items.length || !data.items.every(validateItem) ||
+      (data.alternate !== undefined && typeof data.alternate !== 'boolean') ||
       (data.generationFilters !== undefined && !validGenerationFilters(data.generationFilters))) {
     throw new Error('Format de séance invalide ou non pris en charge.');
   }
   if (!data.items.every(item => item.exerciseId === null || exerciseById(item.exerciseId))) throw new Error('Cette séance contient des exercices inconnus dans ce catalogue.');
-  return {name:data.name.trim(), items:data.items.map(({exerciseId, sets, reps, work, rest}) => ({exerciseId, sets, ...(reps === undefined ? {} : {reps}), work, rest})), ...(data.generationFilters ? {generationFilters:data.generationFilters} : {})};
+  return {name:data.name.trim(), items:data.items.map(({exerciseId, sets, reps, work, rest}) => ({exerciseId, sets, ...(reps === undefined ? {} : {reps}), work, rest})), ...(data.alternate === true ? {alternate:true} : {}), ...(data.generationFilters ? {generationFilters:data.generationFilters} : {})};
 }
 
-export function makeTimeline(items) {
+export function makeTimeline(items, alternate = false) {
   const timeline = [];
-  items.forEach((item, index) => {
-    for (let set = 1; set <= item.sets; set++) {
-      timeline.push({ type:'work', exerciseId:item.exerciseId, itemIndex:index, duration:item.work, set, sets:item.sets });
-      if (item.rest && (set < item.sets || index < items.length - 1)) timeline.push({ type:'rest', exerciseId:item.exerciseId, itemIndex:index, duration:item.rest, set, sets:item.sets });
+  const addSet = (item, index, set) => {
+    timeline.push({ type:'work', exerciseId:item.exerciseId, itemIndex:index, duration:item.work, set, sets:item.sets });
+    if (item.rest) timeline.push({ type:'rest', exerciseId:item.exerciseId, itemIndex:index, duration:item.rest, set, sets:item.sets });
+  };
+  if (alternate) {
+    const maxSets = items.reduce((max, item) => Math.max(max, item.sets), 0);
+    for (let set = 1; set <= maxSets; set++) {
+      items.forEach((item, index) => { if (set <= item.sets) addSet(item, index, set); });
     }
-  });
+  } else {
+    items.forEach((item, index) => {
+      for (let set = 1; set <= item.sets; set++) addSet(item, index, set);
+    });
+  }
+  if (timeline.at(-1)?.type === 'rest') timeline.pop();
   return timeline;
 }
 

@@ -36,6 +36,28 @@ test('chronologie distingue les occurrences répétées du même exercice', () =
   const items = [{exerciseId:'a',sets:2,work:10,rest:5},{exerciseId:'a',sets:1,work:20,rest:0}];
   assert.deepEqual(makeTimeline(items).map(p => p.itemIndex), [0,0,0,0,1]);
 });
+test('alternance des blocs : séries inégales, repos propres et dernier repos omis', () => {
+  const items = [
+    {exerciseId:'a',sets:3,work:10,rest:5},
+    {exerciseId:'a',sets:1,work:20,rest:7},
+    {exerciseId:null,sets:2,work:15,rest:0}
+  ];
+  assert.deepEqual(makeTimeline(items, true).map(p => [p.type,p.itemIndex,p.set,p.duration]), [
+    ['work',0,1,10],['rest',0,1,5],['work',1,1,20],['rest',1,1,7],
+    ['work',2,1,15],['work',0,2,10],['rest',0,2,5],['work',2,2,15],
+    ['work',0,3,10]
+  ]);
+  assert.deepEqual(makeTimeline([], true), []);
+  assert.deepEqual(makeTimeline([items[0]], true), makeTimeline([items[0]]));
+});
+test('alternance : export et import, compatibilité et validation', () => {
+  const session = {name:'Circuit',items:[{exerciseId:'0001',sets:2,work:30,rest:10}],alternate:true};
+  assert.deepEqual(importSession(exportSession(session), exerciseById), session);
+  const invalid = {...JSON.parse(exportSession(session)),alternate:'true'};
+  assert.throws(() => importSession(JSON.stringify(invalid), exerciseById), /invalide/);
+  delete invalid.alternate;
+  assert.deepEqual(importSession(JSON.stringify(invalid), exerciseById), {name:session.name,items:session.items});
+});
 test('chrono libre : intervalles, repos final omis et export/import', () => {
   const timer = {exerciseId:null,sets:3,work:20,rest:10};
   assert.ok(validateItem(timer));

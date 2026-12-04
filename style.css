@@ -108,6 +108,7 @@
 .session-heading-actions{display:flex;align-items:center;gap:12px}
 .session-utility-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 .session-utility-actions .full{margin-top:0;padding:13px 8px;white-space:nowrap}
+.alternate-toggle[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
 .session-add-button{font-size:13px;padding:14px 18px;white-space:nowrap}
 .clear-session-button{white-space:nowrap;border-color:#69423e}
 .clear-session-button:hover:not(:disabled){border-color:#e9a29e}

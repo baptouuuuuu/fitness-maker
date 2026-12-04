@@ -171,3 +171,58 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
   click({action:'save'});
   assert.equal(JSON.parse(stored).sessions.length, 2);
 });
+
+test('alternance enregistrée, reprise et redémarrage indépendants du brouillon', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let now = 100000;
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Circuit', items:[
+    {exerciseId:'0001', sets:2, work:20, rest:5},
+    {exerciseId:'repdb:muscle-ups', sets:1, work:30, rest:10}
+  ]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
+    prompt:() => 'Circuit', confirm:() => true, setInterval:() => 1, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  const originalNow = Date.now;
+  Date.now = () => now;
+  t.after(() => { Date.now = originalNow; });
+  await import('../app.js?alternate-test');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'session'});
+  assert.match(app.innerHTML, /01:20<\/strong> temps total/);
+  click({action:'toggle-alternate'});
+  assert.match(app.innerHTML, /aria-pressed="true">↻ &nbsp; Alterner les exercices : activé/);
+  assert.match(app.innerHTML, /01:25<\/strong> temps total/);
+  click({action:'save'});
+  assert.equal(JSON.parse(stored).sessions[0].alternate, true);
+  click({action:'start'});
+  assert.equal(JSON.parse(stored).runner.alternate, true);
+  click({action:'skip-exercise'});
+  assert.match(app.innerHTML, /Muscle Ups/);
+  assert.match(app.innerHTML, /Série <strong>1 \/ 1/);
+  click({action:'leave-runner'});
+  click({action:'toggle-alternate'});
+  await import('../app.js?alternate-reload-test');
+  click({page:'session'});
+  click({action:'resume'});
+  assert.match(app.innerHTML, /Muscle Ups/);
+  click({action:'skip-exercise'});
+  assert.match(app.innerHTML, /Série <strong>2 \/ 2/);
+  click({action:'restart-runner'});
+  assert.equal(JSON.parse(stored).runner.alternate, true);
+  click({action:'skip-exercise'});
+  assert.match(app.innerHTML, /Série <strong>1 \/ 1/);
+  click({action:'stop'});
+  click({page:'saved'});
+  assert.match(app.innerHTML, /01:25/);
+  click({action:'load', id:JSON.parse(stored).sessions[0].id});
+  assert.match(app.innerHTML, /aria-pressed="true">↻ &nbsp; Alterner/);
+});
