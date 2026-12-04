@@ -12,6 +12,14 @@ export function trackingUnit(exercise) {
     ? 'seconds' : 'reps';
 }
 
+const UNILATERAL = /\b(single|one)[ -](arm|leg|hand)\b|\bpistol\b|\bsplit squat\b|\blunge\b|\bbulgarian split\b|\bside[ -]plank\b|\bside[ -]lying\b|\bside (bend|stretch|kick|angle)\b|\blateral leg swing\b|\bfigure-4\b|\bpigeon\b|\bcouch stretch\b|\bhip flexor stretch\b|\bquad stretch\b|\bcross-body\b|\boverhead triceps stretch\b|\bit-band\b|\bbanded (hamstring|lat|calf|ankle)\b|\bbench (hamstring|lat|calf|ankle)\b|\b(warrior (i|ii)|triangle pose|lizard|head-to-knee|cow face|dancer pose|standing split|three-legged|world's greatest)\b/i;
+const ALTERNATING = /\b(walking|plyo|alternating|double)\b/i;
+
+// Mouvements qui se font d'abord d'un côté puis de l'autre.
+export function isUnilateral(exercise) {
+  return !!exercise && UNILATERAL.test(exercise.name) && !ALTERNATING.test(exercise.name);
+}
+
 export const BODY_PART_FILTERS = [
   {id:'back', label:'Dos', categories:['Dos'], muscles:['Dos','Grand dorsal','Haut du dos','Trapèzes']},
   {id:'abs', label:'Abdos', categories:['Abdominaux'], muscles:['Abdominaux']},
@@ -71,6 +79,11 @@ export function validGenerationFilters(filters) {
   return Array.isArray(filters.categories) && filters.categories.every(value => typeof value === 'string');
 }
 
+// Pour un mouvement unilatéral, la durée d'effort est répartie entre les deux côtés.
+function generatedItem(exercise, sets, work) {
+  return isUnilateral(exercise) ? {exerciseId:exercise.id, sets, work:work / 2, rest:20, sides:true, workLeft:work / 2} : {exerciseId:exercise.id, sets, work, rest:20};
+}
+
 export function generateSession(exercises, minutes, filters = {}) {
   if (!Number.isInteger(minutes) || minutes < 5 || minutes > 120) throw new Error('Choisissez une durée entière entre 5 et 120 minutes.');
   const matches = exercises.filter(exercise => matchesExercise(exercise, filters));
@@ -80,10 +93,10 @@ export function generateSession(exercises, minutes, filters = {}) {
   const slots = Math.min(minutes, Math.ceil((minutes - 1) / 3) + 1);
   while (remaining > 0) {
     const sets = Math.min(3, remaining - (slots - items.length - 2));
-    items.push({exerciseId:matches[items.length % matches.length].id, sets, work:40, rest:20});
+    items.push(generatedItem(matches[items.length % matches.length], sets, 40));
     remaining -= sets;
   }
-  items.push({exerciseId:matches[items.length % matches.length].id, sets:1, work:60, rest:20});
+  items.push(generatedItem(matches[items.length % matches.length], 1, 60));
   return items;
 }
 
@@ -102,11 +115,13 @@ export function recommend(exercises, session) {
 }
 
 export function validateItem(item) {
-  return item && (item.exerciseId === null || typeof item.exerciseId === 'string') && Number.isInteger(item.work) && item.work >= 5 && item.work <= 600 && Number.isInteger(item.rest) && item.rest >= 0 && item.rest <= 300 && Number.isInteger(item.sets) && item.sets >= 1 && item.sets <= MAX_SETS && (item.reps === undefined || (Number.isInteger(item.reps) && item.reps >= 0 && item.reps <= 999));
+  return item && (item.exerciseId === null || typeof item.exerciseId === 'string') && Number.isInteger(item.work) && item.work >= 5 && item.work <= 600 && Number.isInteger(item.rest) && item.rest >= 0 && item.rest <= 300 && Number.isInteger(item.sets) && item.sets >= 1 && item.sets <= MAX_SETS && (item.reps === undefined || (Number.isInteger(item.reps) && item.reps >= 0 && item.reps <= 999)) && (item.sides === undefined || typeof item.sides === 'boolean') && (!item.sides || (Number.isInteger(item.workLeft) && item.workLeft >= 5 && item.workLeft <= 600));
 }
 
+const cleanItem = ({exerciseId, sets, reps, work, rest, sides, workLeft}) => ({exerciseId, sets, ...(reps === undefined ? {} : {reps}), work, rest, ...(sides ? {sides:true, workLeft} : {})});
+
 export function exportSession(session) {
-  return JSON.stringify({format:'fitness-maker-session', version:1, name:session.name, items:session.items.map(({exerciseId, sets, reps, work, rest}) => ({exerciseId, sets, ...(reps === undefined ? {} : {reps}), work, rest})), ...(session.alternate === true ? {alternate:true} : {}), ...(validGenerationFilters(session.generationFilters) ? {generationFilters:session.generationFilters} : {})}, null, 2);
+  return JSON.stringify({format:'fitness-maker-session', version:1, name:session.name, items:session.items.map(cleanItem), ...(session.alternate === true ? {alternate:true} : {}), ...(validGenerationFilters(session.generationFilters) ? {generationFilters:session.generationFilters} : {})}, null, 2);
 }
 
 export function importSession(text, exerciseById) {
@@ -121,13 +136,14 @@ export function importSession(text, exerciseById) {
     throw new Error('Format de séance invalide ou non pris en charge.');
   }
   if (!data.items.every(item => item.exerciseId === null || exerciseById(item.exerciseId))) throw new Error('Cette séance contient des exercices inconnus dans ce catalogue.');
-  return {name:data.name.trim(), items:data.items.map(({exerciseId, sets, reps, work, rest}) => ({exerciseId, sets, ...(reps === undefined ? {} : {reps}), work, rest})), ...(data.alternate === true ? {alternate:true} : {}), ...(data.generationFilters ? {generationFilters:data.generationFilters} : {})};
+  return {name:data.name.trim(), items:data.items.map(cleanItem), ...(data.alternate === true ? {alternate:true} : {}), ...(data.generationFilters ? {generationFilters:data.generationFilters} : {})};
 }
 
-export function makeTimeline(items, alternate = false) {
+export function makeTimeline(items, alternate = false, countdown = 0) {
   const timeline = [];
   const addSet = (item, index, set) => {
-    timeline.push({ type:'work', exerciseId:item.exerciseId, itemIndex:index, duration:item.work, set, sets:item.sets });
+    const sides = item.sides ? [['right', item.work], ['left', item.workLeft]] : [[undefined, item.work]];
+    for (const [side, duration] of sides) timeline.push({ type:'work', exerciseId:item.exerciseId, itemIndex:index, duration, set, sets:item.sets, ...(side ? {side} : {}) });
     if (item.rest) timeline.push({ type:'rest', exerciseId:item.exerciseId, itemIndex:index, duration:item.rest, set, sets:item.sets });
   };
   if (alternate) {
@@ -141,6 +157,10 @@ export function makeTimeline(items, alternate = false) {
     });
   }
   if (timeline.at(-1)?.type === 'rest') timeline.pop();
+  if (countdown && timeline.length) {
+    const {exerciseId, itemIndex, set, sets, side} = timeline[0];
+    timeline.unshift({ type:'prepare', exerciseId, itemIndex, duration:countdown, set, sets, ...(side ? {side} : {}) });
+  }
   return timeline;
 }
 

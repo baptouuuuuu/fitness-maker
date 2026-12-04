@@ -30,9 +30,9 @@ test('la séance en cours reste indépendante du brouillon', async t => {
   await import('../app.js');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
-  assert.match(app.innerHTML, /00:35<\/strong> temps restant/);
-  assert.match(app.innerHTML, /00:50<\/strong> temps total/);
-  assert.match(app.innerHTML, /01:50<\/strong> temps total/);
+  assert.match(app.innerHTML, /00:38<\/strong> temps restant/);
+  assert.match(app.innerHTML, /00:53<\/strong> temps total/);
+  assert.match(app.innerHTML, /01:53<\/strong> temps total/);
   assert.match(app.innerHTML, /3<\/strong> séries/);
 
   click({action:'restart-runner'});
@@ -88,10 +88,10 @@ test('une séance en arrière-plan continue et survit au rechargement', async t 
   now += 10000;
   await import('../app.js?background-reload-test');
   click({page:'session'});
-  assert.match(app.innerHTML, /00:25<\/strong> temps restant/);
+  assert.match(app.innerHTML, /00:28<\/strong> temps restant/);
   click({action:'resume'});
   assert.match(app.innerHTML, /Temps de repos/);
-  assert.match(app.innerHTML, /00:05/);
+  assert.match(app.innerHTML, /00:08/);
   click({action:'background-runner'});
   now += 30000;
   interval();
@@ -197,10 +197,10 @@ test('alternance enregistrée, reprise et redémarrage indépendants du brouillo
   await import('../app.js?alternate-test');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
-  assert.match(app.innerHTML, /01:20<\/strong> temps total/);
+  assert.match(app.innerHTML, /01:23<\/strong> temps total/);
   click({action:'toggle-alternate'});
   assert.match(app.innerHTML, /aria-pressed="true">↻ &nbsp; Alterner les exercices : activé/);
-  assert.match(app.innerHTML, /01:25<\/strong> temps total/);
+  assert.match(app.innerHTML, /01:28<\/strong> temps total/);
   click({action:'save'});
   assert.equal(JSON.parse(stored).sessions[0].alternate, true);
   click({action:'start'});
@@ -222,7 +222,7 @@ test('alternance enregistrée, reprise et redémarrage indépendants du brouillo
   assert.match(app.innerHTML, /Série <strong>1 \/ 1/);
   click({action:'stop'});
   click({page:'saved'});
-  assert.match(app.innerHTML, /01:25/);
+  assert.match(app.innerHTML, /01:28/);
   click({action:'load', id:JSON.parse(stored).sessions[0].id});
   assert.match(app.innerHTML, /aria-pressed="true">↻ &nbsp; Alterner/);
 });
@@ -262,28 +262,84 @@ test('les temps ajustés pendant la séance ne changent que les prochaines étap
   assert.equal(runner.items[0].rest, 20);
   assert.equal(runner.items[1].work, 30);
   assert.deepEqual(runner.timeline.map(phase => [phase.type,phase.itemIndex,phase.duration]), [
-    ['work',0,20],['rest',0,20],['work',0,30],['rest',0,20],['work',1,30]
+    ['prepare',0,3],['work',0,20],['rest',0,20],['work',0,30],['rest',0,20],['work',1,30]
   ]);
   assert.equal(runner.elapsed, 5);
 
   await import('../app.js?runner-adjust-reload-test');
   click({page:'session'});
   click({action:'resume'});
-  assert.match(app.innerHTML, /00:15/);
+  assert.match(app.innerHTML, /00:18/);
   runner = JSON.parse(stored).runner;
   assert.equal(runner.items[0].work, 30);
-  assert.equal(runner.timeline[0].duration, 20);
+  assert.equal(runner.timeline[1].duration, 20);
   click({action:'skip'});
   click({action:'adjust-runner', index:'0', field:'rest', delta:'-10'});
   click({action:'adjust-runner', index:'0', field:'rest', delta:'-10'});
   runner = JSON.parse(stored).runner;
   assert.equal(runner.items[0].rest, 0);
   assert.deepEqual(runner.timeline.map(phase => [phase.type,phase.duration]), [
-    ['work',20],['rest',20],['work',30],['work',30]
+    ['prepare',3],['work',20],['rest',20],['work',30],['work',30]
   ]);
   await import('../app.js?runner-adjust-zero-rest-reload-test');
   click({page:'session'});
   click({action:'resume'});
   assert.match(app.innerHTML, /Temps de repos/);
   assert.match(app.innerHTML, /00:20/);
+});
+
+test('préparation, côtés droite puis gauche et annonce du prochain exercice', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let now = 100000;
+  let interval;
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Côtés', items:[
+    {exerciseId:'repdb:plank', sets:1, work:20, workLeft:25, sides:true, rest:10},
+    {exerciseId:'0001', sets:1, work:30, rest:0}
+  ]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
+    confirm:() => true, setInterval:handler => { interval = handler; return 1; }, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  const originalNow = Date.now;
+  Date.now = () => now;
+  t.after(() => { Date.now = originalNow; });
+  await import('../app.js?sides-test');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'session'});
+  assert.match(app.innerHTML, /EFFORT DROITE \(SEC\)/);
+  assert.match(app.innerHTML, /EFFORT GAUCHE \(SEC\)/);
+  click({action:'start'});
+  assert.match(app.innerHTML, /Préparez-vous/);
+  assert.match(app.innerHTML, /PREMIER EXERCICE/);
+  assert.match(app.innerHTML, /id="countdown" class="countdown" aria-hidden="true" >3</);
+  now += 3000; interval();
+  assert.match(app.innerHTML, /<strong class="runner-side">côté droit/);
+  now += 20000; interval();
+  assert.match(app.innerHTML, /<strong class="runner-side">côté gauche/);
+  click({action:'adjust-runner', index:'0', field:'workLeft', delta:'10'});
+  assert.deepEqual(JSON.parse(stored).runner.timeline.map(phase => [phase.type,phase.side,phase.duration]), [
+    ['prepare','right',3],['work','right',20],['work','left',25],['rest',undefined,10],['work',undefined,30]
+  ]);
+  now += 25000; interval();
+  assert.match(app.innerHTML, /Temps de repos/);
+  assert.match(app.innerHTML, /À SUIVRE/);
+  assert.match(app.innerHTML, /3\/4 sit-up/);
+  assert.match(app.innerHTML, /id="countdown" class="countdown" aria-hidden="true" hidden>10</);
+  now += 8000; interval();
+  click({action:'toggle-sides', index:'0'});
+  assert.match(app.innerHTML, /id="countdown" class="countdown" aria-hidden="true" >2</);
+  assert.equal(JSON.parse(stored).draft.items[0].sides, undefined);
+  assert.equal(JSON.parse(stored).runner.items[0].sides, true);
+  await import('../app.js?sides-reload-test');
+  click({page:'session'});
+  click({action:'resume'});
+  assert.match(app.innerHTML, /À SUIVRE/);
 });

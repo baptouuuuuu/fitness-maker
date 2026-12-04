@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { exercises, exerciseById, EQUIPMENT_GROUPS } from '../exercises.js';
 import { EQUIPMENT_FILTERS, equipmentFilterFor } from '../equipment-audit.js';
 import data from '../repdb-data.js';
-import { BODY_PART_FILTERS, matchesExercise, generateSession, automaticReplacement, recommend, validateItem, exportSession, importSession, makeTimeline, locatePhase, formatTime, trackingUnit, MAX_SETS } from '../core.js';
+import { BODY_PART_FILTERS, matchesExercise, generateSession, automaticReplacement, recommend, validateItem, exportSession, importSession, makeTimeline, isUnilateral, locatePhase, formatTime, trackingUnit, MAX_SETS } from '../core.js';
 
 test('unité proposée pour les exercices statiques et dynamiques', () => {
   for (const id of ['repdb:plank','repdb:90-90-hold','repdb:wall-sit','repdb:dead-hang','repdb:childs-pose']) {
@@ -232,4 +232,31 @@ test('les filtres de génération survivent à un export et import, les anciens 
   assert.throws(() => importSession(JSON.stringify(malformed), exerciseById), /invalide/);
   const legacySession = {...session,generationFilters:{search:'',categories:['Dos'],equipmentGroups:[],types:[]}};
   assert.deepEqual(importSession(exportSession(legacySession), exerciseById), legacySession);
+});
+test('détection des mouvements unilatéraux', () => {
+  for (const id of ['repdb:single-arm-db-row','repdb:side-plank','repdb:pistol-squat','repdb:reverse-lunge','repdb:pigeon-stretch']) {
+    assert.ok(isUnilateral(exerciseById(id)), id);
+  }
+  for (const id of ['repdb:push-up','repdb:plank','repdb:walking-lunge','repdb:plyo-lunge','0001']) {
+    assert.ok(!isUnilateral(exerciseById(id)), id);
+  }
+});
+test('chronologie : préparation de 3 secondes et côtés droite puis gauche', () => {
+  const items = [{exerciseId:'a',sets:2,work:10,workLeft:15,sides:true,rest:5},{exerciseId:'b',sets:1,work:20,rest:0}];
+  assert.deepEqual(makeTimeline(items, false, 3).map(p => [p.type,p.itemIndex,p.set,p.side,p.duration]), [
+    ['prepare',0,1,'right',3],['work',0,1,'right',10],['work',0,1,'left',15],['rest',0,1,undefined,5],
+    ['work',0,2,'right',10],['work',0,2,'left',15],['rest',0,2,undefined,5],['work',1,1,undefined,20]
+  ]);
+  assert.deepEqual(makeTimeline([], false, 3), []);
+  assert.ok(validateItem(items[0]));
+  assert.ok(!validateItem({...items[0],workLeft:4}));
+  assert.ok(!validateItem({...items[0],workLeft:undefined}));
+  const session = {name:'Côtés',items:items.map((item, i) => ({...item,exerciseId:i ? '0001' : 'repdb:side-plank'}))};
+  assert.deepEqual(importSession(exportSession(session), exerciseById), session);
+});
+test('générateur : durée exacte conservée avec les exercices unilatéraux', () => {
+  const filters = {search:'single', equipmentGroups:EQUIPMENT_FILTERS.map(([id]) => id)};
+  const items = generateSession(exercises, 20, filters);
+  assert.ok(items.every(item => item.sides && validateItem(item)));
+  assert.equal(makeTimeline(items).reduce((sum, phase) => sum + phase.duration, 0), 20 * 60);
 });
