@@ -69,7 +69,7 @@ export function matchesExercise(exercise, {search = '', category = '', categorie
 export function automaticReplacement(exercises, items, index, filters) {
   const usedIds = new Set(items.map(item => item.exerciseId));
   const candidates = exercises.filter(exercise => !usedIds.has(exercise.id) && matchesExercise(exercise, filters));
-  if (!items[index] || !candidates.length) throw new Error('Aucun autre exercice ne correspond aux filtres de cette séance.');
+  if (!items[index] || !candidates.length) throw new Error('Aucun autre exercice ne correspond aux critères de remplacement.');
   return candidates[Math.floor(Math.random() * candidates.length)].id;
 }
 

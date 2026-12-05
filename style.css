@@ -374,3 +374,10 @@ footer{display:grid;gap:6px;line-height:1.5}
   .runner-screen .runner-page:not(.runner-done) .runner-actions .primary{flex:0 0 102px;min-width:0;padding:8px 4px;font-size:14px;white-space:nowrap}
   .runner-screen .runner-page:not(.runner-done) .runner-actions .text-button{flex:1 1 0;min-width:0;padding:8px 2px;font-size:13px;line-height:1.15;white-space:normal}
 }
+.runner-screen .runner-page:not(.runner-done) .runner-actions{width:max-content;max-width:100%;margin:0 auto;padding:6px;border:1px solid #53604e;border-radius:12px;background:#1a1e1b;gap:8px}
+.runner-screen .runner-page:not(.runner-done) .runner-actions .runner-control{display:grid;place-items:center;flex:0 0 60px;width:60px;height:60px;min-width:0;padding:12px;border-radius:8px}
+.runner-screen .runner-page:not(.runner-done) .runner-actions .primary{background:#f5d547;border-color:#f5d547;color:#151815}
+.runner-screen .runner-page:not(.runner-done) .runner-actions .primary:hover{background:#ffe575}
+.runner-screen .runner-page:not(.runner-done) .runner-actions .runner-skip{border:1px solid #53604e;background:#101211;color:#f1f3eb}
+.runner-screen .runner-page:not(.runner-done) .runner-actions .runner-skip:hover{background:#293029}
+.runner-control svg{width:26px;height:26px;fill:currentColor}

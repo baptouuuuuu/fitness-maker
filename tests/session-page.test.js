@@ -1,6 +1,76 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STORAGE_KEY } from '../core.js';
+import { STORAGE_KEY, matchesExercise } from '../core.js';
+import { exerciseById } from '../exercises.js';
+
+test('remplacement automatique pour les séances manuelles et générées', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  const original = {exerciseId:'0001', sets:2, work:35, rest:15};
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Manuelle', items:[original,{exerciseId:null,sets:1,work:20,rest:0}]}});
+  const globals = {
+    document:{querySelector:() => app, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key,value) { if (key === STORAGE_KEY) stored = value; }}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  await import('../app.js?automatic-manual');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'session'});
+  assert.equal((app.innerHTML.match(/data-action="replace-auto"/g) || []).length, 1);
+  click({action:'replace-auto', index:'0'});
+  let draft = JSON.parse(stored).draft;
+  assert.notEqual(draft.items[0].exerciseId, original.exerciseId);
+  assert.deepEqual([draft.items[0].sets,draft.items[0].work,draft.items[0].rest], [2,35,15]);
+  assert.equal(draft.items[1].exerciseId, null);
+
+  const filters = {search:'', bodyParts:['back'], types:['strength'], equipmentGroups:['machines']};
+  stored = JSON.stringify({sound:false, draft:{id:null, name:'Générée', items:[original], generationFilters:filters}});
+  await import('../app.js?automatic-generated');
+  click({page:'session'});
+  click({action:'replace-auto', index:'0'});
+  draft = JSON.parse(stored).draft;
+  assert.ok(matchesExercise(exerciseById(draft.items[0].exerciseId), filters));
+});
+
+test('commandes du lecteur : icônes accessibles et passage de série sans alternance', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Séries', items:[
+    {exerciseId:'0001',sets:2,work:20,rest:5,sides:true},
+    {exerciseId:'repdb:muscle-ups',sets:1,work:30,rest:0}
+  ]}});
+  const globals = {
+    document:{querySelector:() => app, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key,value) { if (key === STORAGE_KEY) stored = value; }},
+    setInterval:() => 1, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  await import('../app.js?runner-icons-and-skip-set');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({action:'start'});
+  assert.match(app.innerHTML, /data-action="pause" aria-label="Pause"[^>]*><svg/);
+  assert.match(app.innerHTML, /data-action="skip" aria-label="Passer l’étape"[^>]*><svg/);
+  assert.match(app.innerHTML, /data-action="skip-exercise" aria-label="Passer la série"[^>]*><svg/);
+  click({action:'skip'});
+  assert.match(app.innerHTML, /Série <strong>1 \/ 2<\/strong> · Effort 1 \/ 2/);
+  click({action:'pause'});
+  assert.match(app.innerHTML, /data-action="pause" aria-label="Reprendre"[^>]*><svg/);
+  click({action:'skip-exercise'});
+  assert.match(app.innerHTML, /Série <strong>2 \/ 2<\/strong> · Effort 1 \/ 2/);
+  click({action:'skip-exercise'});
+  assert.match(app.innerHTML, /Muscle Ups/);
+  assert.match(app.innerHTML, /Série <strong>1 \/ 1/);
+});
 
 test('la séance en cours reste indépendante du brouillon', async t => {
   const handlers = {};
@@ -503,7 +573,7 @@ test('Deux côtés : même chrono, décomptes et reprise', async t => {
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
   click({action:'toggle-split',index:'0'});
-  assert.match(app.innerHTML, /aria-label="Désactiver les deux côtés : Chrono libre"[^>]*>↔/);
+  assert.match(app.innerHTML, /aria-label="Désactiver les deux côtés : Chrono libre"[^>]*>x2/);
   assert.doesNotMatch(app.innerHTML, /data-field="workLeft"/);
   assert.equal(JSON.parse(stored).draft.items[0].work, 20);
   click({action:'start'});

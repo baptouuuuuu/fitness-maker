@@ -137,7 +137,7 @@ function itemField(index, field, label, value, min, max, increment) {
   return `<label>${label}<span class="stepper"><button type="button" data-action="adjust" data-index="${index}" data-field="${field}" data-delta="-${increment}" aria-label="Diminuer ${label.toLowerCase()}" ${value <= min ? 'disabled' : ''}>−</button><input type="number" min="${min}" max="${max}" step="1" data-item="${index}" data-field="${field}" value="${value}" aria-label="${label}"><button type="button" data-action="adjust" data-index="${index}" data-field="${field}" data-delta="${increment}" aria-label="Augmenter ${label.toLowerCase()}" ${value >= max ? 'disabled' : ''}>+</button></span></label>`;
 }
 function effortFields(item, index, field, action) {
-  const toggle = `<button type="button" class="split-toggle" data-action="${action}" data-index="${index}" aria-pressed="${item.sides === true}" aria-label="${item.sides ? 'Désactiver' : 'Activer'} les deux côtés : ${escapeHtml(itemName(item))}" title="Deux côtés, même durée">↔</button>`;
+  const toggle = `<button type="button" class="split-toggle" data-action="${action}" data-index="${index}" aria-pressed="${item.sides === true}" aria-label="${item.sides ? 'Désactiver' : 'Activer'} les deux côtés : ${escapeHtml(itemName(item))}" title="Deux côtés, même durée">x2</button>`;
   return `<div class="effort-with-split">${field('work','EFFORT (SEC)',5,MAX_WORK)}${toggle}</div>`;
 }
 function exerciseImage(exercise, className) {
@@ -160,7 +160,7 @@ function sessionPage() {
   const items = state.draft.items;
   const total = buildTimeline(items, state.draft.alternate === true).reduce((sum, phase) => sum + phase.duration, 0);
   const sets = items.reduce((sum, item) => sum + item.sets, 0);
-  const replacementsAvailable = validGenerationFilters(state.draft.generationFilters);
+  const replacementsAvailable = true;
   const pending = state.runner || state.resumeRunner;
   const pendingTotal = pending ? pending.timeline.reduce((sum, phase) => sum + phase.duration, 0) : 0;
   const pendingElapsed = pending ? Math.min(pendingTotal, pending.elapsed + (pending.paused ? 0 : (Date.now() - pending.startedAt) / 1000)) : 0;
@@ -208,7 +208,7 @@ function runnerPage() {
   const previousBlock = done ? '' : `<section class="runner-previous"><div class="runner-previous-header">${previousExercise ? exerciseImage(previousExercise,'runner-previous-image') : '<div class="runner-previous-image"></div>'}<div><small>EXERCICE TERMINÉ</small><strong>${lastWork ? escapeHtml(itemName(lastWork)) : '—'}</strong><span>${lastWork ? `Série ${lastWork.set} / ${lastWork.sets}` : 'Aucun pour le moment'}</span></div></div>${previousControls}</section>`;
   const actions = done
     ? '<button class="primary" data-action="log-from-runner">Ajouter au suivi</button><button class="secondary" data-action="stop">Terminer</button>'
-    : `<button class="primary" data-action="pause">${runner.paused ? '▶ Reprendre' : 'Ⅱ Pause'}</button><button class="text-button" data-action="skip">Passer l’étape ↗</button><button class="text-button" data-action="skip-exercise">${runner.alternate ? 'Passer à la série suivante' : 'Passer l’exercice'} ↗</button>`;
+    : `<button class="primary runner-control" data-action="pause" aria-label="${runner.paused ? 'Reprendre' : 'Pause'}" title="${runner.paused ? 'Reprendre' : 'Pause'}">${runner.paused ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'}</button><button class="runner-control runner-skip" data-action="skip" aria-label="Passer l’étape" title="Passer l’étape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="runner-control runner-skip" data-action="skip-exercise" aria-label="Passer la série" title="Passer la série"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 8 8-8 8M12 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   const upcomingBlock = done ? '' : `<div class="runner-upcoming"><h3>Blocs suivants</h3><div class="upcoming-list" role="region" aria-label="Blocs suivants" tabindex="0">${upcoming.length ? upcoming.map(item => { const e = byId(item.exerciseId); return e ? `<button type="button" class="upcoming-item" data-action="detail" data-id="${escapeHtml(e.id)}" aria-label="Voir ${escapeHtml(e.name)}">${exerciseImage(e,'upcoming-image')}</button>` : `<div class="upcoming-item upcoming-timer">${escapeHtml(itemName(item))}</div>`; }).join('') : '<span class="upcoming-empty">Aucun autre bloc</span>'}</div></div>`;
   return `<section class="runner runner-page${done ? ' runner-done' : ''}" aria-labelledby="runner-title">
     <header class="runner-header"><div><div class="eyebrow"><span></span> ${eyebrow}</div><h2 id="runner-title">${title}</h2>${setsLine}</div><div class="runner-header-actions"><button class="sound-toggle" data-action="sound" aria-pressed="${state.sound}" aria-label="${state.sound ? 'Son activé' : 'Son désactivé'}">♪ <span class="sound-label">${state.sound ? 'Son activé' : 'Son désactivé'}</span></button><button class="runner-close" data-action="${done ? 'stop' : 'leave-runner'}" aria-label="${done ? 'Terminer la séance' : 'Quitter et reprendre plus tard'}">×</button></div></header>
@@ -657,9 +657,10 @@ app.addEventListener('click', event => {
       state.search = ''; state.bodyParts = []; state.equipmentGroups = ['mat']; state.types = ['strength']; state.onlyFavorites = false; state.limit = 24;
       state.page = 'library'; render(); window.scrollTo(0,0); break;
     case 'replace-auto': {
-      if (!validGenerationFilters(state.draft.generationFilters) || !state.draft.items[index]) break;
+      if (!state.draft.items[index] || state.draft.items[index].exerciseId === null) break;
       try {
-        const exerciseId = automaticReplacement(exercises, state.draft.items, index, state.draft.generationFilters);
+        const filters = validGenerationFilters(state.draft.generationFilters) ? state.draft.generationFilters : {equipmentGroups:EQUIPMENT_FILTERS.map(([id]) => id)};
+        const exerciseId = automaticReplacement(exercises, state.draft.items, index, filters);
         state.draft.items[index].exerciseId = exerciseId;
         syncSplit(state.draft.items[index], byId(exerciseId));
       } catch (error) {
@@ -778,7 +779,7 @@ app.addEventListener('click', event => {
       const r = state.runner;
       const phase = r.timeline[r.index];
       if (!phase) break;
-      const nextIndex = r.timeline.findIndex((item,i) => i > r.index && item.type === 'work' && (r.alternate ? item.itemIndex !== phase.itemIndex || item.set !== phase.set : item.itemIndex > phase.itemIndex));
+      const nextIndex = r.timeline.findIndex((item,i) => i > r.index && item.type === 'work' && (item.itemIndex !== phase.itemIndex || item.set !== phase.set));
       advanceRunner(nextIndex === -1 ? r.timeline.length : nextIndex); break;
     }
     case 'leave-runner':
