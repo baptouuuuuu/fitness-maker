@@ -393,6 +393,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   await import('../app.js?rest-next-test');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   assert.match(app.innerHTML, /class="exercise-name-link" data-action="detail"/);
+  assert.doesNotMatch(app.innerHTML, /class="level"/);
   assert.doesNotMatch(app.innerHTML, /Voir l’exercice|Conçu pour Romane/);
   assert.match(app.innerHTML, /class="exercise-images card-images alternating-images"/);
   click({action:'detail', id:'repdb:muscle-ups'});
@@ -481,6 +482,56 @@ test('pendant le repos les réglages des deux blocs modifient seulement leurs pr
   click({action:'skip'});
   assert.match(app.innerHTML, /3\/4 sit-up/);
   assert.match(app.innerHTML, /00:40/);
+});
+
+test('pendant un effort les réglages du bloc précédent restent accessibles et modifient ses séries futures', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let now = 100000;
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Circuit', alternate:true, items:[
+    {exerciseId:'repdb:muscle-ups', sets:2, work:20, rest:10},
+    {exerciseId:'0001', sets:2, work:30, rest:10}
+  ]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
+    setInterval:() => 1, clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  const originalNow = Date.now;
+  Date.now = () => now;
+  t.after(() => { Date.now = originalNow; });
+  await import('../app.js?work-previous-controls');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({action:'start'});
+  assert.doesNotMatch(app.innerHTML, /Réglages du bloc terminé/);
+  click({action:'skip'});
+  click({action:'skip'});
+  click({action:'skip'});
+  assert.match(app.innerHTML, /Réglages du bloc terminé : Muscle Ups[\s\S]*data-index="0"/);
+  assert.doesNotMatch(app.innerHTML, /runner-timing-locked| inert/);
+  now += 5000;
+  click({action:'adjust-runner', index:'0', field:'work', delta:'10'});
+  click({action:'adjust-runner', index:'0', field:'rest', delta:'10'});
+  click({action:'toggle-runner-split', index:'0'});
+  let runner = JSON.parse(stored).runner;
+  assert.deepEqual(runner.timeline.map(p => [p.type,p.itemIndex,p.side,p.duration]), [
+    ['prepare',0,undefined,3],['work',0,undefined,20],['rest',0,undefined,10],
+    ['work',1,undefined,30],['rest',1,undefined,10],
+    ['work',0,'right',30],['work',0,'left',30],['rest',0,undefined,20],['work',1,undefined,30]
+  ]);
+  assert.equal(runner.elapsed, 38);
+  await import('../app.js?work-previous-controls-reload');
+  click({action:'resume'});
+  runner = JSON.parse(stored).runner;
+  assert.equal(runner.items[0].work, 30);
+  assert.match(app.innerHTML, /00:25/);
+  assert.match(app.innerHTML, /Réglages du bloc terminé : Muscle Ups/);
 });
 
 test('décompte vocal avant le repos et la reprise sans remplacer le chrono', async t => {

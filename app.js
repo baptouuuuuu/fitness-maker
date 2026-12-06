@@ -146,7 +146,7 @@ function exerciseImage(exercise, className) {
 }
 function card(exercise, rec) {
   const favorite = state.favorites.includes(exercise.id);
-  return `<article class="exercise-card"><div class="card-art"><span class="level">${escapeHtml(exercise.equipmentDetail)}</span><button class="favorite ${favorite ? 'selected' : ''}" data-action="favorite" data-id="${exercise.id}" aria-label="${favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} : ${escapeHtml(exercise.name)}" aria-pressed="${favorite}">${favorite ? '♥' : '♡'}</button><button class="art-button" data-action="detail" data-id="${exercise.id}" aria-label="Voir ${escapeHtml(exercise.name)}">${exerciseImage(exercise,'card-images')}</button></div><div class="card-body"><div class="card-kicker">${exercise.category} <span>·</span> ${exercise.equipment}</div><h3><button class="exercise-name-link" data-action="detail" data-id="${exercise.id}">${escapeHtml(exercise.name)}</button></h3><div class="tags">${exercise.muscles.map(m => `<span>${escapeHtml(m)}</span>`).join('')}${exercise.mobility ? '<span>Étirements / mobilité</span>' : ''}</div>${state.sort === 'relevance' ? `<p class="reason">✦ ${rec.reason}</p>` : ''}<div class="card-actions"><button class="add-button" data-action="add" data-id="${exercise.id}" aria-label="${state.replaceIndex !== null ? 'Choisir' : 'Ajouter'} ${escapeHtml(exercise.name)} ${state.replaceIndex !== null ? 'pour remplacer' : 'à la séance'}">${state.replaceIndex !== null ? '↺' : '+'}</button></div></div></article>`;
+  return `<article class="exercise-card"><div class="card-art"><button class="favorite ${favorite ? 'selected' : ''}" data-action="favorite" data-id="${exercise.id}" aria-label="${favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} : ${escapeHtml(exercise.name)}" aria-pressed="${favorite}">${favorite ? '♥' : '♡'}</button><button class="art-button" data-action="detail" data-id="${exercise.id}" aria-label="Voir ${escapeHtml(exercise.name)}">${exerciseImage(exercise,'card-images')}</button></div><div class="card-body"><div class="card-kicker">${exercise.category} <span>·</span> ${exercise.equipment}</div><h3><button class="exercise-name-link" data-action="detail" data-id="${exercise.id}">${escapeHtml(exercise.name)}</button></h3><div class="tags">${exercise.muscles.map(m => `<span>${escapeHtml(m)}</span>`).join('')}${exercise.mobility ? '<span>Étirements / mobilité</span>' : ''}</div>${state.sort === 'relevance' ? `<p class="reason">✦ ${rec.reason}</p>` : ''}<div class="card-actions"><button class="add-button" data-action="add" data-id="${exercise.id}" aria-label="${state.replaceIndex !== null ? 'Choisir' : 'Ajouter'} ${escapeHtml(exercise.name)} ${state.replaceIndex !== null ? 'pour remplacer' : 'à la séance'}">${state.replaceIndex !== null ? '↺' : '+'}</button></div></div></article>`;
 }
 function library() {
   const ranked = recommend(exercises, state.draft.items);
@@ -204,7 +204,7 @@ function runnerPage() {
   const currentBlock = target ? `<div class="runner-current ${working ? 'runner-working' : 'runner-next'}"><small class="runner-next-label">${working ? 'EN COURS' : nextLabel}</small>${exercise ? exerciseImage(exercise,'runner-image') : ''}${exercise ? `<button class="exercise-name-link runner-exercise-link" data-action="detail" data-id="${escapeHtml(exercise.id)}">${escapeHtml(itemName(target))}</button>` : `<strong>${escapeHtml(itemName(target))}</strong>`}${runnerTimingControls(runner,target.itemIndex,phase.type === 'rest' ? 'Réglages du prochain bloc' : 'Réglages de ce bloc')}</div>` : '';
   const lastWork = done ? null : phase.type === 'rest' ? phase : runner.timeline.slice(0,runner.index).reverse().find(item => item.type === 'work');
   const previousExercise = lastWork && byId(lastWork.exerciseId);
-  const previousControls = done ? '' : phase.type === 'rest' ? runnerTimingControls(runner,phase.itemIndex,'Réglages du bloc terminé') : `<div class="runner-timing-locked" aria-hidden="true" inert>${runnerTimingControls(runner,(lastWork || target).itemIndex,'Réglages du bloc terminé')}</div>`;
+  const previousControls = lastWork ? runnerTimingControls(runner,lastWork.itemIndex,'Réglages du bloc terminé') : '';
   const previousBlock = done ? '' : `<section class="runner-previous"><div class="runner-previous-header">${previousExercise ? exerciseImage(previousExercise,'runner-previous-image') : '<div class="runner-previous-image"></div>'}<div><small>EXERCICE TERMINÉ</small><strong>${lastWork ? escapeHtml(itemName(lastWork)) : '—'}</strong><span>${lastWork ? `Série ${lastWork.set} / ${lastWork.sets}` : 'Aucun pour le moment'}</span></div></div>${previousControls}</section>`;
   const actions = done
     ? '<button class="primary" data-action="log-from-runner">Ajouter au suivi</button><button class="secondary" data-action="stop">Terminer</button>'
@@ -584,7 +584,8 @@ function rebuildRunnerTail(runner) {
 function canAdjustRunnerItem(runner, index) {
   const phase = runner.timeline[runner.index];
   return !!phase && (phase.itemIndex === index ||
-    (phase.type === 'rest' && runner.timeline[runner.index + 1]?.itemIndex === index));
+    (phase.type === 'rest' && runner.timeline[runner.index + 1]?.itemIndex === index) ||
+    (phase.type === 'work' && runner.timeline.slice(0,runner.index).reverse().find(item => item.type === 'work')?.itemIndex === index));
 }
 function adjustRunnerTiming(itemIndex, field, delta) {
   const runner = state.runner;
