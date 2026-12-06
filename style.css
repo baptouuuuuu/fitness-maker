@@ -393,3 +393,10 @@ footer{display:grid;gap:6px;line-height:1.5}
   .runner-screen .runner-page .runner-stage .timer-ring{width:80px;height:80px}
   .runner-screen .runner-page .runner-stage .timer-ring span{font-size:24px}
 }
+@media(max-width:600px){
+  .runner-screen .runner-page:not(.runner-done){justify-content:space-between;gap:12px;padding:12px}
+  .runner-screen .runner-page .runner-stage{flex:0 1 auto;gap:12px;padding:12px}
+  .runner-screen .runner-page .runner-stage-rest .runner-current{flex:0 1 auto;gap:8px}
+  .runner-screen .runner-page .runner-stage-rest .runner-current>.exercise-images{flex:0 1 auto;max-height:28dvh}
+  .runner-screen .runner-page .runner-stage-rest .runner-next{gap:8px;padding:10px}
+}
