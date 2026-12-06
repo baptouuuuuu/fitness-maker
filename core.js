@@ -51,7 +51,7 @@ const frenchNames = [
   [/\b(biceps)\b/i, 'biceps'], [/\b(triceps)\b/i, 'triceps']
 ];
 
-export function matchesExercise(exercise, {search = '', category = '', categories = category ? [category] : [], bodyParts = [], equipmentGroups = ['mat'], types = []} = {}) {
+export function matchesExercise(exercise, {search = '', category = '', categories = category ? [category] : [], bodyParts = [], equipmentGroups = ['mat'], types = [], favoriteIds} = {}) {
   const aliases = frenchNames.filter(([pattern]) => pattern.test(exercise.name)).map(([, words]) => words).join(' ');
   const text = normalize(`${exercise.name} ${exercise.category} ${exercise.muscles.join(' ')} ${exercise.equipmentDetail} ${exercise.mobility ? 'étirements mobilité' : ''} ${aliases}`);
   const terms = normalize(search).split(' ').filter(Boolean);
@@ -59,7 +59,8 @@ export function matchesExercise(exercise, {search = '', category = '', categorie
     const part = BODY_PART_FILTERS.find(filter => filter.id === partId);
     return part && (part.categories.includes(exercise.category) || exercise.muscles.some(muscle => part.muscles.includes(muscle)));
   });
-  return terms.every(term => text.includes(term)) &&
+  return (favoriteIds === undefined || favoriteIds.includes(exercise.id)) &&
+    terms.every(term => text.includes(term)) &&
     (!bodyParts.length || bodyParts.some(bodyPartMatches)) &&
     (!categories.length || categories.includes(exercise.category)) &&
     (!types.length || types.some(type => exercise.types.includes(type))) &&
@@ -76,6 +77,7 @@ export function automaticReplacement(exercises, items, index, filters) {
 export function validGenerationFilters(filters) {
   if (!filters || typeof filters !== 'object' || Array.isArray(filters) || typeof filters.search !== 'string' ||
       !['equipmentGroups', 'types'].every(key => Array.isArray(filters[key]) && filters[key].every(value => typeof value === 'string'))) return false;
+  if (filters.favoriteIds !== undefined && (!Array.isArray(filters.favoriteIds) || !filters.favoriteIds.every(id => typeof id === 'string'))) return false;
   if (filters.bodyParts !== undefined) return Array.isArray(filters.bodyParts) && filters.bodyParts.every(value => BODY_PART_FILTERS.some(part => part.id === value));
   return Array.isArray(filters.categories) && filters.categories.every(value => typeof value === 'string');
 }

@@ -185,6 +185,7 @@ test('générateur : filtres, durée exacte avec repos et paramètres valides', 
 test('générateur : recherche libre, filtres facultatifs et erreurs explicites', () => {
   assert.ok(generateSession(exercises, 5).length);
   assert.ok(generateSession(exercises, 5, {search:'pompes'}).every(item => /push.up/i.test(exercises.find(e => e.id === item.exerciseId).name)));
+  assert.throws(() => generateSession(exercises, 5, {favoriteIds:[]}), /Aucun exercice/);
   assert.throws(() => generateSession(exercises, 4), /durée/);
   assert.throws(() => generateSession(exercises, 5.5), /durée/);
   assert.throws(() => generateSession(exercises, 5, {search:'introuvablexyz'}), /Aucun exercice/);
@@ -229,6 +230,8 @@ test('les filtres de génération survivent à un export et import, les anciens 
   assert.deepEqual(importSession(exportSession(session), exerciseById), session);
   const malformed = JSON.parse(exportSession(session));
   malformed.generationFilters.bodyParts = ['unknown'];
+  assert.throws(() => importSession(JSON.stringify(malformed), exerciseById), /invalide/);
+  malformed.generationFilters = {...filters, favoriteIds:[42]};
   assert.throws(() => importSession(JSON.stringify(malformed), exerciseById), /invalide/);
   const legacySession = {...session,generationFilters:{search:'',categories:['Dos'],equipmentGroups:[],types:[]}};
   assert.deepEqual(importSession(exportSession(legacySession), exerciseById), legacySession);
