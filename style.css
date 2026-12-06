@@ -388,7 +388,7 @@ footer{display:grid;gap:6px;line-height:1.5}
 .runner-screen .runner-page .runner-timing .split-toggle{font-size:12px}
 .runner-screen .runner-page .runner-stage .timer-ring{width:clamp(78px,13vh,120px);height:clamp(78px,13vh,120px)}
 .runner-screen .runner-page .runner-stage .timer-ring span{font-size:clamp(24px,4.2vh,34px)}
-.runner-screen .runner-page .runner-stage-rest .runner-image img{filter:grayscale(30%)}
+.runner-screen .runner-page .runner-stage-rest .runner-next .runner-image{position:relative;outline:2px solid #98b9ce;outline-offset:2px;border-radius:10px}.runner-screen .runner-page .runner-stage-rest .runner-next .runner-image::after{content:'PAUSE · SUIVANT';position:absolute;top:6px;left:6px;padding:2px 7px;border-radius:999px;background:#98b9ce;color:#101211;font:700 9px/1.4 'DM Sans',sans-serif;letter-spacing:1px}.runner-screen .runner-page .runner-stage-rest .runner-next-label{color:#b6d2e0}
 @media(max-height:760px){
   .runner-screen .runner-page .runner-stage .timer-ring{width:80px;height:80px}
   .runner-screen .runner-page .runner-stage .timer-ring span{font-size:24px}
@@ -400,3 +400,6 @@ footer{display:grid;gap:6px;line-height:1.5}
   .runner-screen .runner-page .runner-current>.exercise-images{flex:0 1 auto;max-height:28dvh}
   .runner-screen .runner-page .runner-stage-rest .runner-next{padding:10px}
 }
+
+.timer-ring{--p:1;--ring:var(--lime);border-color:transparent;background:linear-gradient(#101211,#101211) padding-box,conic-gradient(from 0deg,var(--ring) calc(var(--p)*360deg),#303630 0) border-box}.timer-ring.rest{--ring:#98b9ce;border-color:transparent}
+.alternate-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}.alternate-row p{margin:0;color:var(--muted);font-size:13px}

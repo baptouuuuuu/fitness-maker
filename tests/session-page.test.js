@@ -61,13 +61,11 @@ test('commandes du lecteur : icônes accessibles et passage de série sans alter
   assert.doesNotMatch(app.innerHTML, /runner-rest/);
   assert.match(app.innerHTML, /data-action="pause" aria-label="Pause"[^>]*><svg/);
   assert.match(app.innerHTML, /data-action="skip" aria-label="Passer l’étape"[^>]*><svg/);
-  assert.match(app.innerHTML, /data-action="skip-exercise" aria-label="Passer la série"[^>]*><svg/);
+  assert.match(app.innerHTML, /data-action="skip-exercise" aria-label="Exercice suivant"[^>]*><svg/);
   click({action:'skip'});
   assert.match(app.innerHTML, /Série <strong>1 \/ 2<\/strong> · Effort 1 \/ 2/);
   click({action:'pause'});
   assert.match(app.innerHTML, /data-action="pause" aria-label="Reprendre"[^>]*><svg/);
-  click({action:'skip-exercise'});
-  assert.match(app.innerHTML, /Série <strong>2 \/ 2<\/strong> · Effort 1 \/ 2/);
   click({action:'skip-exercise'});
   assert.match(app.innerHTML, /Muscle Ups/);
   assert.match(app.innerHTML, /Série <strong>1 \/ 1/);
@@ -419,7 +417,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   assert.match(app.innerHTML, /class="runner runner-page runner-rest"/);
   const modal = app.innerHTML.slice(app.innerHTML.indexOf('runner-page'));
   assert.match(modal, /runner-previous[\s\S]*timer-ring[\s\S]*runner-next/);
-  assert.match(modal, /À SUIVRE[\s\S]*runner-image[\s\S]*class="exercise-name-link runner-exercise-link" data-action="detail"/);
+  assert.match(modal, /PAUSE · EXERCICE SUIVANT[\s\S]*runner-image[\s\S]*class="exercise-name-link runner-exercise-link" data-action="detail"/);
   assert.doesNotMatch(modal, /runner-next-detail|Voir l’exercice/);
   assert.match(modal, /runner-previous-image[\s\S]*EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*Série 1 \/ 2/);
   assert.match(modal, /runner-previous[\s\S]*runner-timing[\s\S]*Réglages du bloc terminé[\s\S]*data-index="0"[\s\S]*<\/section><\/section><div class="timer-ring/);
@@ -429,10 +427,10 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   now += 3000; interval();
   now += 20000; interval();
   assert.match(app.innerHTML, /Temps de repos/);
-  assert.match(app.innerHTML, /À SUIVRE/);
+  assert.match(app.innerHTML, /PAUSE · EXERCICE SUIVANT/);
   assert.match(app.innerHTML, /3\/4 sit-up/);
   const secondModal = app.innerHTML.slice(app.innerHTML.indexOf('runner-page'));
-  assert.match(secondModal, /EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*À SUIVRE[\s\S]*3\/4 sit-up/);
+  assert.match(secondModal, /EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*PAUSE · EXERCICE SUIVANT[\s\S]*3\/4 sit-up/);
 });
 
 test('pendant le repos les réglages des deux blocs modifient seulement leurs prochaines étapes', async t => {
