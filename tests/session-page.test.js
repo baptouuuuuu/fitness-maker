@@ -58,6 +58,7 @@ test('commandes du lecteur : icônes accessibles et passage de série sans alter
   await import('../app.js?runner-icons-and-skip-set');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({action:'start'});
+  assert.doesNotMatch(app.innerHTML, /runner-rest/);
   assert.match(app.innerHTML, /data-action="pause" aria-label="Pause"[^>]*><svg/);
   assert.match(app.innerHTML, /data-action="skip" aria-label="Passer l’étape"[^>]*><svg/);
   assert.match(app.innerHTML, /data-action="skip-exercise" aria-label="Passer la série"[^>]*><svg/);
@@ -415,6 +416,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   assert.match(app.innerHTML, /class="upcoming-item" data-action="detail" data-id="0001"/);
   now += 20000; interval();
   assert.match(app.innerHTML, /Temps de repos/);
+  assert.match(app.innerHTML, /class="runner runner-page runner-rest"/);
   const modal = app.innerHTML.slice(app.innerHTML.indexOf('runner-page'));
   assert.match(modal, /runner-previous[\s\S]*timer-ring[\s\S]*runner-next/);
   assert.match(modal, /À SUIVRE[\s\S]*runner-image[\s\S]*class="exercise-name-link runner-exercise-link" data-action="detail"/);
