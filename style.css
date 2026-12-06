@@ -381,3 +381,15 @@ footer{display:grid;gap:6px;line-height:1.5}
 .runner-screen .runner-page:not(.runner-done) .runner-actions .runner-skip{border:1px solid #53604e;background:#101211;color:#f1f3eb}
 .runner-screen .runner-page:not(.runner-done) .runner-actions .runner-skip:hover{background:#293029}
 .runner-control svg{width:26px;height:26px;fill:currentColor}
+.exercise-name-link{padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;letter-spacing:inherit;text-align:inherit;cursor:pointer}
+.exercise-name-link:hover{color:var(--lime)}
+.runner-screen .runner-page .runner-exercise-link{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700}
+.split-toggle{font-size:15px}
+.runner-screen .runner-page .runner-timing .split-toggle{font-size:12px}
+.runner-screen .runner-page .runner-stage .timer-ring{width:clamp(78px,13vh,120px);height:clamp(78px,13vh,120px)}
+.runner-screen .runner-page .runner-stage .timer-ring span{font-size:clamp(24px,4.2vh,34px)}
+.runner-screen .runner-page .runner-stage-rest .runner-image img{filter:grayscale(30%)}
+@media(max-height:760px){
+  .runner-screen .runner-page .runner-stage .timer-ring{width:80px;height:80px}
+  .runner-screen .runner-page .runner-stage .timer-ring span{font-size:24px}
+}

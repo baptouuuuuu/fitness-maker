@@ -393,6 +393,8 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   t.after(() => { Date.now = originalNow; });
   await import('../app.js?rest-next-test');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  assert.match(app.innerHTML, /class="exercise-name-link" data-action="detail"/);
+  assert.doesNotMatch(app.innerHTML, /Voir l’exercice|Conçu pour Romane/);
   assert.match(app.innerHTML, /class="exercise-images card-images alternating-images"/);
   click({action:'detail', id:'repdb:muscle-ups'});
   assert.match(app.innerHTML, /class="exercise-images detail-images alternating-images"/);
@@ -415,7 +417,8 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   assert.match(app.innerHTML, /Temps de repos/);
   const modal = app.innerHTML.slice(app.innerHTML.indexOf('runner-page'));
   assert.match(modal, /runner-previous[\s\S]*timer-ring[\s\S]*runner-next/);
-  assert.match(modal, /À SUIVRE[\s\S]*runner-image[\s\S]*Muscle Ups[\s\S]*Série 2 \/ 2/);
+  assert.match(modal, /À SUIVRE[\s\S]*runner-image[\s\S]*class="exercise-name-link runner-exercise-link" data-action="detail"/);
+  assert.doesNotMatch(modal, /runner-next-detail|Voir l’exercice/);
   assert.match(modal, /runner-previous-image[\s\S]*EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*Série 1 \/ 2/);
   assert.match(modal, /runner-previous[\s\S]*runner-timing[\s\S]*Réglages du bloc terminé[\s\S]*data-index="0"[\s\S]*<\/section><\/section><div class="timer-ring/);
   assert.doesNotMatch(modal, /Les réglages changent uniquement|Mettre en arrière-plan|<h3>Adapter/);
