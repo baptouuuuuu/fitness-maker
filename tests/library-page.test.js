@@ -22,6 +22,10 @@ test('la bibliothèque génère avec ses filtres et conserve les favoris sélect
   await import('../app.js?library-generator');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   assert.match(app.innerHTML, /id="generator"/);
+  assert.doesNotMatch(app.innerHTML, /class="primary heading-cta" data-page="session"/);
+  assert.match(app.innerHTML, /id="generator-minutes"[\s\S]*?<\/label><button class="primary" type="submit">Générer/);
+  assert.match(app.innerHTML, /data-action="sound" aria-pressed="false" aria-label="Son désactivé"[^>]*><svg/);
+  assert.match(app.innerHTML, /class="footer-motivation">[^<]+<\/div>/);
   assert.equal((app.innerHTML.match(/data-search="library"/g) || []).length, 1);
   assert.doesNotMatch(app.innerHTML, /data-page="generator"/);
   assert.match(app.innerHTML, /class="card-art"><button class="art-button"[\s\S]*?class="card-actions"><button class="add-button"[\s\S]*?class="favorite/);

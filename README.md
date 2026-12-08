@@ -5,6 +5,7 @@ Une application statique pour composer et suivre des séances à son rythme.
 ## Utilisation
 
 - Cliquez sur « FR » ou « EN » dans l'en-tête pour changer de langue ; la préférence est conservée dans le navigateur. Les instructions non encore traduites restent en anglais et sont signalées dans leur fiche.
+- Une phrase de motivation parmi 100 apparaît en bas de page et change aléatoirement lors de la navigation.
 - Parcourez les 708 exercices RepDB et filtrez par une ou plusieurs parties du corps (dos, abdos, fessiers, mollets, cuisses, bras, épaules et pectoraux), matériel ou favoris. Sans partie sélectionnée, elles sont toutes incluses. La recherche accepte les noms anglais, les noms français disponibles, les muscles et des termes français courants comme « pompes », « tractions » ou « développé couché ». Le tri par pertinence privilégie la variété et ne constitue pas un conseil médical.
 - Dans la bibliothèque, filtrez par renforcement, étirement et/ou mobilité. Sans sélection, tous les types d'exercice sont affichés, y compris le cardio. Certains mouvements combinent étirement et mobilité.
 - Ajoutez des exercices depuis la bibliothèque, réglez jusqu'à 999 séries et les temps d'effort et de repos dans « Ma séance » avec les boutons +/− ou les champs, puis donnez un nom à la séance lors de son enregistrement. Le bouton « Remplacer cet exercice » ouvre la bibliothèque et conserve ses réglages ; l'opération peut être annulée.
