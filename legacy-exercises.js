@@ -5,7 +5,7 @@ const muscles = {abductors:'Abducteurs',abs:'Abdominaux',adductors:'Adducteurs',
 const equipmentNames = {'body weight':'Poids du corps',dumbbell:'Haltères',barbell:'Barre',weighted:'Lest',kettlebell:'Kettlebell',cable:'Poulie',band:'Élastique','resistance band':'Élastique de résistance','ez barbell':'Barre EZ','olympic barbell':'Barre olympique','trap bar':'Trap bar','medicine ball':'Medecine-ball','leverage machine':'Machine à levier','smith machine':'Machine Smith',assisted:'Assistance','stability ball':'Ballon de stabilité','bosu ball':'Bosu',roller:'Rouleau','wheel roller':'Roue abdominale',rope:'Corde',hammer:'Marteau','elliptical machine':'Vélo elliptique','stationary bike':'Vélo stationnaire','skierg machine':'SkiErg','sled machine':'Traîneau','stepmill machine':'Escalier','upper body ergometer':'Ergomètre bras',tire:'Pneu'};
 const weighted = new Set(['dumbbell','barbell','weighted','kettlebell','ez barbell','olympic barbell','trap bar','medicine ball']);
 export const legacyExercises = data.map(e => ({
-  id:e.id, name:e.name, category:categories[e.category] || e.category,
+  id:e.id, name:e.name, category:categories[e.category] || e.category, equipmentEnglish:e.equipment,
   equipment:e.equipment === 'body weight' ? 'Sans poids' : weighted.has(e.equipment) ? 'Avec poids' : 'Autre matériel',
   equipmentDetail:equipmentNames[e.equipment] || e.equipment,
   muscles:[muscles[e.target] || e.target],

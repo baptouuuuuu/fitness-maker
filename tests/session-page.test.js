@@ -67,7 +67,7 @@ test('commandes du lecteur : icônes accessibles et passage de série sans alter
   click({action:'pause'});
   assert.match(app.innerHTML, /data-action="pause" aria-label="Reprendre"[^>]*><svg/);
   click({action:'skip-exercise'});
-  assert.match(app.innerHTML, /Muscle Ups/);
+  assert.match(app.innerHTML, /Muscle-up/);
   assert.match(app.innerHTML, /Série <strong>1 \/ 1/);
 });
 
@@ -284,14 +284,14 @@ test('alternance enregistrée, reprise et redémarrage indépendants du brouillo
   click({action:'start'});
   assert.equal(JSON.parse(stored).runner.alternate, true);
   click({action:'skip-exercise'});
-  assert.match(app.innerHTML, /Muscle Ups/);
+  assert.match(app.innerHTML, /Muscle-up/);
   assert.match(app.innerHTML, /Série <strong>1 \/ 1/);
   click({action:'leave-runner'});
   click({action:'toggle-alternate'});
   await import('../app.js?alternate-reload-test');
   click({page:'session'});
   click({action:'resume'});
-  assert.match(app.innerHTML, /Muscle Ups/);
+  assert.match(app.innerHTML, /Muscle-up/);
   click({action:'skip-exercise'});
   assert.match(app.innerHTML, /Série <strong>2 \/ 2/);
   click({action:'restart-runner'});
@@ -409,7 +409,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   assert.match(app.innerHTML, /<button type="button" class="upcoming-item" data-action="detail" data-id="0001" aria-label="Voir 3\/4 sit-up"><div class="exercise-images upcoming-image/);
   assert.match(app.innerHTML, /<div class="upcoming-item upcoming-timer">Chrono libre<\/div>/);
   click({action:'detail', id:'0001'});
-  assert.match(app.innerHTML, /<h2 id="detail-title">3\/4 sit-up<\/h2>/);
+  assert.match(app.innerHTML, /<h2 id="detail-title" lang="en">3\/4 sit-up<\/h2>/);
   assert.match(app.innerHTML, /Le chronomètre continue pendant la consultation/);
   click({action:'close-detail'});
   assert.match(app.innerHTML, /class="upcoming-item" data-action="detail" data-id="0001"/);
@@ -420,7 +420,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   assert.match(modal, /runner-previous[\s\S]*timer-ring[\s\S]*runner-next/);
   assert.match(modal, /PAUSE · EXERCICE SUIVANT[\s\S]*runner-image[\s\S]*class="exercise-name-link runner-exercise-link" data-action="detail"/);
   assert.doesNotMatch(modal, /runner-next-detail|Voir l’exercice/);
-  assert.match(modal, /runner-previous-image[\s\S]*EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*Série 1 \/ 2/);
+  assert.match(modal, /runner-previous-image[\s\S]*EXERCICE TERMINÉ[\s\S]*Muscle-up[\s\S]*Série 1 \/ 2/);
   assert.match(modal, /runner-previous[\s\S]*runner-timing[\s\S]*Réglages du bloc terminé[\s\S]*data-index="0"[\s\S]*<\/section><\/section><div class="timer-ring/);
   assert.doesNotMatch(modal, /Les réglages changent uniquement|Mettre en arrière-plan|<h3>Adapter/);
   assert.match(modal, /Blocs suivants/);
@@ -431,7 +431,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   assert.match(app.innerHTML, /PAUSE · EXERCICE SUIVANT/);
   assert.match(app.innerHTML, /3\/4 sit-up/);
   const secondModal = app.innerHTML.slice(app.innerHTML.indexOf('runner-page'));
-  assert.match(secondModal, /EXERCICE TERMINÉ[\s\S]*Muscle Ups[\s\S]*PAUSE · EXERCICE SUIVANT[\s\S]*3\/4 sit-up/);
+  assert.match(secondModal, /EXERCICE TERMINÉ[\s\S]*Muscle-up[\s\S]*PAUSE · EXERCICE SUIVANT[\s\S]*3\/4 sit-up/);
 });
 
 test('pendant le repos les réglages des deux blocs modifient seulement leurs prochaines étapes', async t => {
@@ -513,7 +513,7 @@ test('pendant un effort les réglages du bloc précédent restent accessibles et
   click({action:'skip'});
   click({action:'skip'});
   click({action:'skip'});
-  assert.match(app.innerHTML, /Réglages du bloc terminé : Muscle Ups[\s\S]*data-index="0"/);
+  assert.match(app.innerHTML, /Réglages du bloc terminé : Muscle-up[\s\S]*data-index="0"/);
   assert.doesNotMatch(app.innerHTML, /runner-timing-locked| inert/);
   now += 5000;
   click({action:'adjust-runner', index:'0', field:'work', delta:'10'});
@@ -531,7 +531,7 @@ test('pendant un effort les réglages du bloc précédent restent accessibles et
   runner = JSON.parse(stored).runner;
   assert.equal(runner.items[0].work, 30);
   assert.match(app.innerHTML, /00:25/);
-  assert.match(app.innerHTML, /Réglages du bloc terminé : Muscle Ups/);
+  assert.match(app.innerHTML, /Réglages du bloc terminé : Muscle-up/);
 });
 
 test('décompte vocal avant le repos et la reprise sans remplacer le chrono', async t => {

@@ -91,7 +91,7 @@ test('suivi : calendrier, sélection et classement des cinq exercices par séanc
   click({page:'tracking'});
   const widget = () => app.innerHTML.split('<section class="panel top-exercises">')[1].split('<div class="tracking-views"')[0];
   assert.equal((widget().match(/class="top-exercise"/g) || []).length, 5);
-  assert.match(widget(), /90\/90 Hold<\/h3><small>2 séances/);
+  assert.match(widget(), /Maintien en 90\/90<\/h3><small>2 séances/);
   assert.match(widget(), /Répétitions totales/);
   assert.match(widget(), /Secondes totales/);
   assert.doesNotMatch(widget(), /Archer Push Ups/);

@@ -53,7 +53,7 @@ const frenchNames = [
 
 export function matchesExercise(exercise, {search = '', category = '', categories = category ? [category] : [], bodyParts = [], equipmentGroups = ['mat'], types = [], favoriteIds} = {}) {
   const aliases = frenchNames.filter(([pattern]) => pattern.test(exercise.name)).map(([, words]) => words).join(' ');
-  const text = normalize(`${exercise.name} ${exercise.category} ${exercise.muscles.join(' ')} ${exercise.equipmentDetail} ${exercise.mobility ? 'étirements mobilité' : ''} ${aliases}`);
+  const text = normalize(`${exercise.name} ${exercise.translations?.fr?.name || ''} ${exercise.category} ${exercise.muscles.join(' ')} ${exercise.equipmentDetail} ${exercise.mobility ? 'étirements mobilité' : ''} ${aliases}`);
   const terms = normalize(search).split(' ').filter(Boolean);
   const bodyPartMatches = (partId => {
     const part = BODY_PART_FILTERS.find(filter => filter.id === partId);

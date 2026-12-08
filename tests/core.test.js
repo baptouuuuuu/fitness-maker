@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exercises, exerciseById, EQUIPMENT_GROUPS } from '../exercises.js';
+import { exercises, exerciseById, localizeExercise, createAdditionalCatalog, EQUIPMENT_GROUPS } from '../exercises.js';
 import { EQUIPMENT_FILTERS, equipmentFilterFor } from '../equipment-audit.js';
 import data from '../repdb-data.js';
 import { BODY_PART_FILTERS, matchesExercise, generateSession, automaticReplacement, recommend, validateItem, exportSession, importSession, makeTimeline, isUnilateral, locatePhase, formatTime, trackingUnit, MAX_SETS, MAX_WORK } from '../core.js';
@@ -20,6 +20,43 @@ test('catalogue RepDB complet et séances précédentes conservées', () => {
   assert.ok(exercises.every(e => e.steps.length && e.images.length && e.images.every(url => url.startsWith('https://raw.githubusercontent.com/RepDB/exercise-dataset/f12da458a90f353a86c953f204304d5a8bd98275/images/flat/'))));
   assert.equal(exerciseById('0001').name, '3/4 sit-up');
   assert.equal(exerciseById('repdb:muscle-ups').name, 'Muscle Ups');
+});
+test('affichage localisé sans modifier les données canoniques ni la recherche', () => {
+  const exercise = exerciseById('repdb:push-up');
+  const french = localizeExercise(exercise, 'fr');
+  const english = localizeExercise(exercise, 'en');
+  assert.equal(french.name, 'Pompe');
+  assert.match(french.steps[0], /planche/);
+  assert.equal(english.name, 'Push-Up');
+  assert.equal(english.category, 'Chest');
+  assert.equal(english.equipmentDetail, 'No equipment');
+  assert.equal(exercise.name, 'Push-Up');
+  assert.ok(matchesExercise(exercise, {search:'pompe'}));
+  assert.equal(localizeExercise(exerciseById('0001'), 'en').steps[0], 'Lie flat on your back with your knees bent and feet flat on the ground.');
+  assert.match(localizeExercise(exerciseById('0001'), 'fr').steps[0], /Allonge/);
+});
+test('les noms et toutes les consignes du catalogue RepDB sont disponibles en français', () => {
+  for (const source of data) {
+    const raw = exerciseById(`repdb:${source.id}`);
+    const translated = localizeExercise(raw, 'fr');
+    assert.ok(raw.translations?.fr?.name, `French name: ${source.id}`);
+    assert.ok(Array.isArray(raw.translations?.fr?.steps), `French instructions: ${source.id}`);
+    assert.equal(translated.steps.length, source.steps.length, `Step count: ${source.id}`);
+    for (const [index, step] of translated.steps.entries()) {
+      assert.ok(step.trim(), `Nonempty French instruction: ${source.id} step ${index + 1}`);
+      assert.notEqual(step, source.steps[index], `Translated instruction: ${source.id} step ${index + 1}`);
+    }
+  }
+});
+test('catalogues supplémentaires : identifiants isolés et matériel audité', () => {
+  const entry = {id:'push-up', name:'Push-Up', bodyPart:'chest', category:'strength', muscles:['pectoralis_major'], steps:['Move.'], images:{main:'images/push.webp'}};
+  const source = {prefix:'other', entries:[entry], imageBase:'https://raw.githubusercontent.com/example/catalog/0123456789012345678901234567890123456789/', equipmentAudit:{'push-up':['none']}};
+  const [extra] = createAdditionalCatalog(source);
+  assert.equal(extra.id, 'other:push-up');
+  assert.equal(extra.images[0], `${source.imageBase}images/push.webp`);
+  assert.throws(() => createAdditionalCatalog({...source, equipmentAudit:{}}), /unaudited/);
+  assert.throws(() => createAdditionalCatalog({...source, entries:[entry,entry]}), /unaudited/);
+  assert.throws(() => createAdditionalCatalog({...source, prefix:'repdb'}), /configuration/);
 });
 test('images du catalogue : positions de départ et de fin dans le bon ordre', () => {
   for (const entry of data) {
