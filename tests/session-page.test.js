@@ -553,10 +553,15 @@ test('Deux côtés : même chrono, décomptes et reprise', async t => {
   await import('../app.js?split-timers');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
+  assert.match(app.innerHTML, /<span>2e côté<\/span><button[^>]+aria-pressed="false"[^>]*>Non<\/button>/);
   click({action:'toggle-split',index:'0'});
-  assert.match(app.innerHTML, /aria-label="Désactiver les deux côtés : Chrono libre"[^>]*>x2/);
+  assert.match(app.innerHTML, /aria-pressed="true" aria-label="Désactiver les deux côtés : Chrono libre"[^>]*>Oui<\/button>/);
+  assert.equal(JSON.parse(stored).draft.items[0].sides, true);
   assert.doesNotMatch(app.innerHTML, /data-field="workLeft"/);
   assert.equal(JSON.parse(stored).draft.items[0].work, 20);
+  click({action:'language'});
+  assert.match(app.innerHTML, /<span>Second side<\/span><button[^>]+aria-pressed="true"[^>]*>Yes<\/button>/);
+  click({action:'language'});
   click({page:'runner'});
   click({action:'start'});
   now += 3000; interval();
