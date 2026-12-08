@@ -10,7 +10,7 @@ try { language = localStorage.getItem(LANGUAGE_KEY) === 'en' ? 'en' : 'fr'; } ca
 const locale = () => language === 'en' ? 'en-US' : 'fr-FR';
 const translations = {
   'VOTRE ESPACE À VOUS':'YOUR OWN SPACE', 'ESPACE PERSONNEL':'PERSONAL SPACE', 'Navigation principale':'Main navigation',
-  'Bibliothèque':'Library', 'Ma séance':'My workout', 'Mes séances':'My workouts', 'Suivi':'Tracking',
+  'Bibliothèque':'Library', 'Ma séance':'My workout', 'Mes séances':'My workouts', 'Suivi':'Tracking', 'Entraînement':'Training',
   'À votre rythme.':'At your own pace.', 'Chaque mouvement compte.':'Every movement counts.', 'VOTRE ESPACE FITNESS':'YOUR FITNESS SPACE',
   'Son activé':'Sound on', 'Son désactivé':'Sound off', 'Fermer':'Close',
   'Bougez avec plaisir, cultivez votre énergie et prenez soin de vous.':'Enjoy moving, build your energy and take care of yourself.',
@@ -36,7 +36,7 @@ const translations = {
   ' exercice':' exercise', ' à découvrir':' to discover', 'FAITES-VOUS PLAISIR':'ENJOY YOURSELF', 'Déjà dans votre séance':'Already in your workout',
   'Afficher plus':'Show more', 'Aucun exercice ne correspond à ces filtres.':'No exercises match these filters.',
   'Ma ':'My ', 'séance.':'workout.', 'Détails de la séance':'Workout details', 'Tout supprimer':'Remove all', 'Chrono libre':'Free timer', 'Ajouter des exercices':'Add exercises',
-  'Alterner les exercices':'Alternate exercises', 'activé':'on', 'désactivé':'off', 'Une série de chaque bloc à tour de rôle, chrono libre compris.':'One set from each block in turn, including free timers.',
+  'Alterner les exercices':'Alternate exercises', 'Alterner :':'Alternate:', 'activé':'on', 'désactivé':'off', 'Une série de chaque bloc à tour de rôle, chrono libre compris.':'One set from each block in turn, including free timers.',
   'Monter ':'Move up ', 'Descendre ':'Move down ', 'Retirer ':'Remove ', 'Remplacer cet exercice':'Replace this exercise', 'Remplacement automatique':'Automatic replacement',
   'Ajoutez un exercice ou un chrono libre.':'Add an exercise or a free timer.', 'Une séance en cours':'Workout in progress', 'Terminée':'Finished', 'En pause':'Paused', 'En arrière-plan':'In background',
   ' temps restant':' time remaining', ' temps total':' total time', 'Voir la séance terminée':'View finished workout', 'Reprendre':'Resume', 'Ouvrir la séance':'Open workout',
@@ -236,13 +236,11 @@ function navButton(page, icon, label) {
   return i18n`<button class="nav-link ${state.page === page ? 'active' : ''}" data-page="${page}" ${state.page === page ? 'aria-current="page"' : ''}><span aria-hidden="true">${icon}</span>${label}${page === 'session' ? i18n`<span class="nav-count">${state.draft.items.length}</span>` : ''}</button>`;
 }
 function languageSelector() {
-  return `<label class="language-selector"><span class="sr-only">${language === 'fr' ? 'Langue' : 'Language'}</span><span class="language-icon" aria-hidden="true">◎</span><select data-language aria-label="${language === 'fr' ? 'Langue' : 'Language'}"><option value="fr" ${language === 'fr' ? 'selected' : ''}>FR</option><option value="en" ${language === 'en' ? 'selected' : ''}>EN</option></select><span class="language-arrow" aria-hidden="true"></span></label>`;
+  return `<button type="button" class="sound-toggle language-toggle" data-action="language" aria-label="${language === 'fr' ? 'Passer en anglais' : 'Switch to French'}" title="${language === 'fr' ? 'Passer en anglais' : 'Switch to French'}">${language.toUpperCase()}</button>`;
 }
 function shell(content) {
-  if (state.runner && state.runnerVisible) {
-    return i18n`<main class="runner-screen">${warning ? i18n`<div class="notice" role="alert">${escapeHtml(warning)} <button data-action="dismiss" aria-label="Fermer">×</button></div>` : ''}${runnerPage()}</main>${state.detail ? detailModal() : ''}`;
-  }
-  return i18n`<div class="layout"><aside class="sidebar"><div class="brand"><span class="brand-mark">✳</span><div>fitness<span>maker</span><small>VOTRE ESPACE À VOUS</small></div></div><div class="nav-label">ESPACE PERSONNEL</div><nav aria-label="Navigation principale">${navButton('library','▦',tr('Bibliothèque'))}${navButton('session','◫',tr('Ma séance'))}${navButton('saved','♡',tr('Mes séances'))}${navButton('tracking','↗',tr('Suivi'))}</nav><div class="sidebar-bottom"><span>✦</span><div><strong>À votre rythme.</strong><p>Chaque mouvement compte.</p></div></div></aside><main><header class="topbar"><span>VOTRE ESPACE FITNESS</span>${languageSelector()}<button class="sound-toggle" data-action="sound" aria-pressed="${state.sound}">${state.sound ? tr('♪ Son activé') : tr('♪ Son désactivé')}</button></header>${warning ? i18n`<div class="notice" role="alert">${escapeHtml(warning)} <button data-action="dismiss" aria-label="Fermer">×</button></div>` : ''}<div class="content">${content}</div><footer><div>Bougez avec plaisir, cultivez votre énergie et prenez soin de vous.</div><div>Images des exercices : <a href="https://repdb.co" target="_blank" rel="noopener noreferrer">RepDB</a></div></footer></main></div>${state.detail ? detailModal() : ''}${state.chart ? chartModal() : ''}`;
+  const playerVisible = state.runner && state.runnerVisible;
+  return i18n`<div class="layout${playerVisible ? ' playing' : ''}"><aside class="sidebar"><div class="brand"><span class="brand-mark">✳</span><div>fitness<span>maker</span><small>VOTRE ESPACE À VOUS</small></div></div><div class="nav-label">ESPACE PERSONNEL</div><nav aria-label="Navigation principale">${navButton('library','▦',tr('Bibliothèque'))}${navButton('session','◫',tr('Ma séance'))}${navButton('runner','▶',tr('Entraînement'))}${navButton('saved','♡',tr('Mes séances'))}${navButton('tracking','↗',tr('Suivi'))}</nav><div class="sidebar-bottom"><span>✦</span><div><strong>À votre rythme.</strong><p>Chaque mouvement compte.</p></div></div></aside>${playerVisible ? i18n`<main class="runner-screen">${warning ? i18n`<div class="notice" role="alert">${escapeHtml(warning)} <button data-action="dismiss" aria-label="Fermer">×</button></div>` : ''}${runnerPage()}</main>` : i18n`<main><header class="topbar"><span>VOTRE ESPACE FITNESS</span><div class="topbar-actions">${languageSelector()}<button class="sound-toggle" data-action="sound" aria-pressed="${state.sound}">${state.sound ? tr('♪ Son activé') : tr('♪ Son désactivé')}</button></div></header>${warning ? i18n`<div class="notice" role="alert">${escapeHtml(warning)} <button data-action="dismiss" aria-label="Fermer">×</button></div>` : ''}<div class="content">${content}</div><footer><div>Bougez avec plaisir, cultivez votre énergie et prenez soin de vous.</div><div>Images des exercices : <a href="https://repdb.co" target="_blank" rel="noopener noreferrer">RepDB</a></div></footer></main>`}</div>${state.detail ? detailModal() : ''}${state.chart && !playerVisible ? chartModal() : ''}`;
 }
 function filtersUI(filters, scope) {
   return i18n`<div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input type="search" data-search="${scope}" placeholder="Rechercher en français ou en anglais..." value="${escapeHtml(filters.search)}" aria-label="Rechercher un exercice ou un muscle"></label></div><fieldset class="equipment-filters"><legend>Parties du corps <small>— plusieurs choix possibles</small></legend><div class="keyword-list">${BODY_PART_FILTERS.map(({id,label}) => i18n`<label><input type="checkbox" data-body-part="${scope}" value="${id}" ${filters.bodyParts.includes(id) ? 'checked' : ''}> ${tr(label)}</label>`).join('')}</div><small>Sans sélection : toutes les parties du corps.</small></fieldset><fieldset class="equipment-filters"><legend>Type d’exercice <small>— plusieurs choix possibles</small></legend><div class="keyword-list">${[['strength',tr('Renforcement')],['stretching',tr('Étirement')],['mobility',tr('Mobilité')]].map(([value,label]) => i18n`<label><input type="checkbox" data-exercise-type="${scope}" value="${value}" ${filters.types.includes(value) ? 'checked' : ''}> ${tr(label)}</label>`).join('')}</div><small>Sans sélection : tous les types d’exercice.</small></fieldset><fieldset class="equipment-filters"><legend>Matériel disponible <small>— plusieurs choix possibles</small></legend><div class="keyword-list">${EQUIPMENT_FILTERS.map(([value,label]) => i18n`<label><input type="checkbox" data-equipment-group="${scope}" value="${value}" ${filters.equipmentGroups.includes(value) ? 'checked' : ''}> ${tr(label)}</label>`).join('')}</div><small>Sans sélection : exercices sans matériel. Seuls les exercices compatibles avec votre matériel sont affichés ; le tapis est facultatif. Machines regroupe les autres équipements de salle.</small></fieldset>`;
@@ -273,14 +271,18 @@ function library() {
 }
 function sessionPage() {
   const items = state.draft.items;
+  const replacementsAvailable = true;
+  return i18n`<div class="heading-row"><h1>Ma <em>séance.</em></h1></div><section class="session-layout"><div><div class="section-heading session-title"><h2>Détails de la séance <span class="count">${items.length}</span></h2><div class="session-heading-actions"><div class="session-edit-actions"><button class="secondary danger clear-session-button" data-action="clear-all" ${items.length ? '' : 'disabled'}>Tout supprimer</button><button class="secondary alternate-toggle" data-action="toggle-alternate" aria-label="${tr('Alterner les exercices')}" aria-pressed="${state.draft.alternate === true}">↻ &nbsp; Alterner : ${state.draft.alternate === true ? tr('activé') : tr('désactivé')}</button></div><div class="session-add"><button class="secondary session-add-button" data-action="add-timer">＋ Chrono libre</button><button class="secondary session-add-button" data-page="library">＋ Ajouter des exercices</button></div></div></div><p class="alternate-help">Une série de chaque bloc à tour de rôle, chrono libre compris.</p>${items.length ? items.map((item,index) => {const e=displayById(item.exerciseId); const name=escapeHtml(itemName(item)); const field = (key,label,min,max) => itemField(index,key,label,item[key],min,max,10); return i18n`<article class="session-item ${e ? '' : 'timer-item'}"><div class="item-heading"><div class="item-number">${String(index+1).padStart(2,'0')}</div>${e ? exerciseImage(e,'item-image') : ''}<div class="item-title">${e ? i18n`<div class="card-kicker">${e.category} · ${e.equipment}</div>` : ''}<h3>${name}</h3></div><div class="item-buttons"><button data-action="move-up" data-index="${index}" aria-label="Monter ${name}" ${index === 0 ? 'disabled' : ''}>↑</button><button data-action="move-down" data-index="${index}" aria-label="Descendre ${name}" ${index === items.length-1 ? 'disabled' : ''}>↓</button><button class="remove-item" data-action="remove" data-index="${index}" aria-label="Retirer ${name}">×</button></div></div><div class="item-main">${e ? i18n`<div class="item-replacements"><button class="secondary replace-button" data-action="replace" data-index="${index}">↺ Remplacer cet exercice</button>${replacementsAvailable ? i18n`<button class="primary replace-button" data-action="replace-auto" data-index="${index}">✦ Remplacement automatique</button>` : ''}</div>` : ''}<div class="item-fields">${itemField(index,'sets',tr('SÉRIES'),item.sets,1,MAX_SETS,1)}${effortFields(item,index,field,'toggle-split')}${itemField(index,'rest',tr('REPOS (SEC)'),item.rest,0,300,10)}</div></div></article>`;}).join('') : tr('<div class="empty"><strong>Ajoutez un exercice ou un chrono libre.</strong></div>')}</div></section>`;
+}
+function launchPage() {
+  const items = state.draft.items;
   const total = buildTimeline(items, state.draft.alternate === true).reduce((sum, phase) => sum + phase.duration, 0);
   const sets = items.reduce((sum, item) => sum + item.sets, 0);
-  const replacementsAvailable = true;
   const pending = state.runner || state.resumeRunner;
   const pendingTotal = pending ? pending.timeline.reduce((sum, phase) => sum + phase.duration, 0) : 0;
   const pendingElapsed = pending ? Math.min(pendingTotal, pending.elapsed + (pending.paused ? 0 : (Date.now() - pending.startedAt) / 1000)) : 0;
   const pendingDone = pending && pendingElapsed >= pendingTotal;
-  return i18n`<div class="heading-row"><h1>Ma <em>séance.</em></h1></div><section class="session-layout"><div><div class="section-heading session-title"><h2>Détails de la séance <span class="count">${items.length}</span></h2><div class="session-heading-actions"><button class="secondary danger clear-session-button" data-action="clear-all" ${items.length ? '' : 'disabled'}>Tout supprimer</button><div class="session-add"><button class="secondary session-add-button" data-action="add-timer">＋ Chrono libre</button><button class="secondary session-add-button" data-page="library">＋ Ajouter des exercices</button></div></div></div><div class="alternate-row"><button class="secondary alternate-toggle" data-action="toggle-alternate" aria-pressed="${state.draft.alternate === true}">↻ &nbsp; Alterner les exercices : ${state.draft.alternate === true ? tr('activé') : tr('désactivé')}</button><p>Une série de chaque bloc à tour de rôle, chrono libre compris.</p></div>${items.length ? items.map((item,index) => {const e=displayById(item.exerciseId); const name=escapeHtml(itemName(item)); const field = (key,label,min,max) => itemField(index,key,label,item[key],min,max,10); return i18n`<article class="session-item ${e ? '' : 'timer-item'}"><div class="item-heading"><div class="item-number">${String(index+1).padStart(2,'0')}</div>${e ? exerciseImage(e,'item-image') : ''}<div class="item-title">${e ? i18n`<div class="card-kicker">${e.category} · ${e.equipment}</div>` : ''}<h3>${name}</h3></div><div class="item-buttons"><button data-action="move-up" data-index="${index}" aria-label="Monter ${name}" ${index === 0 ? 'disabled' : ''}>↑</button><button data-action="move-down" data-index="${index}" aria-label="Descendre ${name}" ${index === items.length-1 ? 'disabled' : ''}>↓</button><button class="remove-item" data-action="remove" data-index="${index}" aria-label="Retirer ${name}">×</button></div></div><div class="item-main">${e ? i18n`<div class="item-replacements"><button class="secondary replace-button" data-action="replace" data-index="${index}">↺ Remplacer cet exercice</button>${replacementsAvailable ? i18n`<button class="primary replace-button" data-action="replace-auto" data-index="${index}">✦ Remplacement automatique</button>` : ''}</div>` : ''}<div class="item-fields">${itemField(index,'sets',tr('SÉRIES'),item.sets,1,MAX_SETS,1)}${effortFields(item,index,field,'toggle-split')}${itemField(index,'rest',tr('REPOS (SEC)'),item.rest,0,300,10)}</div></div></article>`;}).join('') : tr('<div class="empty"><strong>Ajoutez un exercice ou un chrono libre.</strong></div>')}</div><aside class="session-aside">${pending ? i18n`<section class="panel launch-panel"><h2>Une séance en cours</h2><p>${pendingDone ? tr('Terminée') : pending.paused ? tr('En pause') : tr('En arrière-plan')}</p><div class="session-stats"><span><strong id="pending-remaining">${formatTime(pendingTotal - pendingElapsed)}</strong> temps restant</span><span><strong>${formatTime(pendingTotal)}</strong> temps total</span></div><button class="primary full" data-action="resume">▶ &nbsp; ${pendingDone ? tr('Voir la séance terminée') : pending.paused ? tr('Reprendre') : tr('Ouvrir la séance')}</button><button class="secondary full" data-action="restart-runner">↻ &nbsp; Redémarrer</button><button class="secondary danger full" data-action="delete-runner">Supprimer la progression</button></section>` : tr('<section class="panel launch-panel"><h2>Une séance en cours</h2><p>Aucune séance en cours.</p></section>')}<section class="panel launch-panel"><h2>Nouvelle séance</h2><div class="session-stats"><span><strong>${formatTime(total)}</strong> temps total</span><span><strong>${items.length}</strong> bloc${plural(items.length)}</span><span><strong>${sets}</strong> série${plural(sets)}</span></div><button class="primary full" data-action="start" ${items.length ? '' : 'disabled'}>▶ &nbsp; Démarrer</button><div class="session-utility-actions"><button class="secondary full" data-action="save" ${items.length ? '' : 'disabled'}>♡ &nbsp; Enregistrer</button><button class="secondary full" data-action="export-draft" ${items.length ? '' : 'disabled'}>Exporter JSON</button></div></section></aside></section>`;
+  return i18n`<div class="heading-row"><h1>Entraînement</h1></div><aside class="session-aside">${pending ? i18n`<section class="panel launch-panel"><h2>Une séance en cours</h2><p>${pendingDone ? tr('Terminée') : pending.paused ? tr('En pause') : tr('En arrière-plan')}</p><div class="session-stats"><span><strong id="pending-remaining">${formatTime(pendingTotal - pendingElapsed)}</strong> temps restant</span><span><strong>${formatTime(pendingTotal)}</strong> temps total</span></div><button class="primary full" data-action="resume">▶ &nbsp; ${pendingDone ? tr('Voir la séance terminée') : pending.paused ? tr('Reprendre') : tr('Ouvrir la séance')}</button><button class="secondary full" data-action="restart-runner">↻ &nbsp; Redémarrer</button><button class="secondary danger full" data-action="delete-runner">Supprimer la progression</button></section>` : tr('<section class="panel launch-panel"><h2>Une séance en cours</h2><p>Aucune séance en cours.</p></section>')}<section class="panel launch-panel"><h2>Nouvelle séance</h2><div class="session-stats"><span><strong>${formatTime(total)}</strong> temps total</span><span><strong>${items.length}</strong> bloc${plural(items.length)}</span><span><strong>${sets}</strong> série${plural(sets)}</span></div><button class="primary full" data-action="start" ${items.length ? '' : 'disabled'}>▶ &nbsp; Démarrer</button><div class="session-utility-actions"><button class="secondary full" data-action="save" ${items.length ? '' : 'disabled'}>♡ &nbsp; Enregistrer</button><button class="secondary full" data-action="export-draft" ${items.length ? '' : 'disabled'}>Exporter JSON</button></div></section></aside>`;
 }
 function generatorForm() {
   return i18n`<form class="panel generator" id="generator"><h2>Générer une séance ✦</h2><p>La séance utilise les filtres de la bibliothèque, favoris compris. Adaptez-la à votre niveau.</p><div class="generator-fields"><label>Durée totale (minutes), repos compris<input id="generator-minutes" type="number" min="5" max="120" step="1" required value="${escapeHtml(state.generatorMinutes)}"></label><button class="primary" type="submit">Générer ma séance ↗</button></div></form>`;
@@ -449,7 +451,7 @@ function render() {
   const description = document.querySelector('meta[name="description"]');
   if (description?.setAttribute) description.setAttribute('content', language === 'fr' ? 'Composez vos séances et entraînez-vous à votre rythme.' : 'Build your workouts and train at your own pace.');
   if ('title' in document) document.title = language === 'fr' ? 'Fitness Maker — Votre entraînement, à votre façon' : 'Fitness Maker — Your training, your way';
-  const content = state.runner && state.runnerVisible ? '' : state.page === 'library' ? library() : state.page === 'session' ? sessionPage() : state.page === 'tracking' ? trackingPage() : savedPage();
+  const content = state.runner && state.runnerVisible ? '' : state.page === 'library' ? library() : state.page === 'session' ? sessionPage() : state.page === 'runner' ? launchPage() : state.page === 'tracking' ? trackingPage() : savedPage();
   app.innerHTML = shell(content);
   if (state.detail) document.querySelector('#detail-title')?.setAttribute?.('lang', nameLanguage(byId(state.detail)));
 }
@@ -612,6 +614,7 @@ function start(items = state.draft.items, name = state.draft.name, alternate = s
   if (!items.length || !validItems(items)) return notify(tr('Vérifiez les blocs et leurs durées avant de démarrer.'));
   const timeline = buildTimeline(items, alternate);
   state.runner = {timeline,items:structuredClone(items),name,alternate,index:0,remaining:timeline[0].duration,elapsed:0,startedAt:Date.now(),paused:false};
+  state.page = 'runner';
   state.runnerVisible = true;
   state.resumeRunner = null;
   lastRunnerCheckpoint = Date.now();
@@ -667,7 +670,7 @@ function tick() {
     r.index = current.index;
     r.remaining = current.remaining;
     announcePhase();
-    if (state.runnerVisible || (!r.timeline[r.index] && state.page === 'session')) render();
+    if (state.runnerVisible || (!r.timeline[r.index] && state.page === 'runner')) render();
     updateCountdown(r);
   } else {
     r.remaining = current.remaining;
@@ -694,6 +697,18 @@ app.addEventListener('click', event => {
   const {action,id} = button.dataset;
   const index = Number(button.dataset.index);
   switch (action) {
+    case 'language': {
+      const next = language === 'fr' ? 'en' : 'fr';
+      if (language === 'en') warning = warning.replace(reversePattern, match => reverseTranslations[match]);
+      language = next;
+      if (language === 'en') warning = tr(warning);
+      exerciseOptions = null;
+      try { localStorage.setItem(LANGUAGE_KEY, language); } catch { warning = tr('Enregistrement impossible : le stockage local est indisponible ou plein.'); }
+      speechGeneration++;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      render();
+      break;
+    }
     case 'tracking-view': if (id === 'list' || id === 'calendar') { state.trackingView = id; render(); } break;
     case 'calendar-date': state.calendarDate = id; render(); break;
     case 'calendar-month': {
@@ -787,6 +802,7 @@ app.addEventListener('click', event => {
       } else if (state.runner.timeline[state.runner.index]) {
         tick();
       }
+      state.page = 'runner';
       state.runnerVisible = true;
       persist(); render(); window.scrollTo(0,0); break;
     }
@@ -922,18 +938,6 @@ function updateLogUnitInputs(container, unit) {
 }
 app.addEventListener('change', event => {
   const target = event.target;
-  if (target.hasAttribute?.('data-language')) {
-    if (!['fr','en'].includes(target.value)) return;
-    if (language === 'en' && target.value === 'fr') warning = warning.replace(reversePattern, match => reverseTranslations[match]);
-    language = target.value;
-    if (language === 'en') warning = tr(warning);
-    exerciseOptions = null;
-    try { localStorage.setItem(LANGUAGE_KEY, language); } catch { warning = tr('Enregistrement impossible : le stockage local est indisponible ou plein.'); }
-    speechGeneration++;
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    render();
-    return;
-  }
   if (target.id === 'session-file' && target.files.length) {
     const file = target.files[0];
     target.value = '';

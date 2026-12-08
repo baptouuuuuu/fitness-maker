@@ -57,6 +57,7 @@ test('commandes du lecteur : icônes accessibles et passage de série sans alter
   }
   await import('../app.js?runner-icons-and-skip-set');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'runner'});
   click({action:'start'});
   assert.doesNotMatch(app.innerHTML, /runner-rest/);
   assert.match(app.innerHTML, /data-action="pause" aria-label="Pause"[^>]*><svg/);
@@ -95,6 +96,7 @@ test('retour au bloc précédent pendant le repos et les exercices alternés, sa
   }
   await import('../app.js?previous-exercise');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'runner'});
   click({action:'start'});
   const initial = JSON.parse(stored).runner.timeline;
   click({action:'skip-exercise'});
@@ -153,6 +155,13 @@ test('la séance en cours reste indépendante du brouillon', async t => {
   await import('../app.js');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
+  assert.doesNotMatch(app.innerHTML, /Une séance en cours|Nouvelle séance|data-action="(?:start|resume|save|export-draft)"/);
+  click({page:'runner'});
+  assert.match(app.innerHTML, /Une séance en cours/);
+  assert.match(app.innerHTML, /Nouvelle séance/);
+  for (const action of ['start', 'resume', 'save', 'export-draft']) {
+    assert.match(app.innerHTML, new RegExp(`data-action="${action}"`));
+  }
   assert.match(app.innerHTML, /00:38<\/strong> temps restant/);
   assert.match(app.innerHTML, /00:53<\/strong> temps total/);
   assert.match(app.innerHTML, /01:53<\/strong> temps total/);
@@ -199,20 +208,34 @@ test('une séance en arrière-plan continue et survit au rechargement', async t 
   t.after(() => { Date.now = originalNow; });
   await import('../app.js?background-test');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
-  click({page:'session'});
+  click({page:'runner'});
   click({action:'start'});
-  assert.match(app.innerHTML, /<main class="runner-screen"><section class="runner runner-page"/);
+  assert.match(app.innerHTML, /runner-page/);
+  assert.match(app.innerHTML, /<nav[^>]*aria-label="Navigation principale"/);
+  assert.match(app.innerHTML, /data-page="runner"[^>]*aria-current="page"/);
   assert.doesNotMatch(app.innerHTML, /runner-overlay|role="dialog"[^>]*runner-title/);
-  click({action:'background-runner'});
-  assert.match(app.innerHTML, /En arrière-plan/);
+  click({page:'library'});
   assert.doesNotMatch(app.innerHTML, /runner-page/);
   now += 15000;
   interval();
   assert.equal(JSON.parse(stored).runner.running, true);
+  click({page:'runner'});
+  assert.doesNotMatch(app.innerHTML, /runner-page/);
+  assert.match(app.innerHTML, /Une séance en cours[\s\S]*En arrière-plan/);
+  assert.match(app.innerHTML, /Nouvelle séance/);
+  assert.match(app.innerHTML, /data-action="resume"[^>]*>[^<]*Ouvrir la séance/);
+  assert.equal(JSON.parse(stored).runner.running, true);
+  click({action:'resume'});
+  assert.match(app.innerHTML, /runner-page/);
+  assert.match(app.innerHTML, /data-page="runner"[^>]*aria-current="page"/);
+  assert.match(app.innerHTML, /00:08/);
+  assert.equal(JSON.parse(stored).runner.running, true);
+  click({page:'library'});
+  assert.doesNotMatch(app.innerHTML, /runner-page/);
 
   now += 10000;
   await import('../app.js?background-reload-test');
-  click({page:'session'});
+  click({page:'runner'});
   assert.match(app.innerHTML, /00:28<\/strong> temps restant/);
   click({action:'resume'});
   assert.match(app.innerHTML, /Temps de repos/);
@@ -221,7 +244,8 @@ test('une séance en arrière-plan continue et survit au rechargement', async t 
   click({page:'library'});
   assert.doesNotMatch(app.innerHTML, /runner-page/);
   assert.equal(JSON.parse(stored).runner.running, true);
-  click({page:'session'});
+  click({page:'runner'});
+  assert.match(app.innerHTML, /Une séance en cours[\s\S]*Nouvelle séance/);
   click({action:'resume'});
   assert.match(app.innerHTML, /runner-page/);
   click({action:'background-runner'});
@@ -254,6 +278,7 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
   click({action:'adjust', index:'0', field:'sets', delta:'1'});
+  click({page:'runner'});
   answer = '  Séance B  ';
   click({action:'save'});
   let state = JSON.parse(stored);
@@ -263,7 +288,9 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
   assert.equal(state.sessions[1].name, 'Séance B');
   assert.equal(state.sessions[1].items[0].sets, 2);
 
+  click({page:'session'});
   click({action:'adjust', index:'0', field:'sets', delta:'1'});
+  click({page:'runner'});
   answer = 'Séance A';
   click({action:'save'});
   assert.match(app.innerHTML, /porte déjà ce nom/);
@@ -299,6 +326,7 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
   assert.match(app.innerHTML, /<h2>Séance A<\/h2>/);
   assert.match(app.innerHTML, /<h2>Séance C<\/h2>/);
   click({action:'load', id:copyId});
+  click({page:'runner'});
   answer = 'Séance C';
   click({action:'save'});
   assert.equal(JSON.parse(stored).sessions.length, 2);
@@ -328,10 +356,12 @@ test('alternance enregistrée, reprise et redémarrage indépendants du brouillo
   t.after(() => { Date.now = originalNow; });
   await import('../app.js?alternate-test');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
-  click({page:'session'});
+  click({page:'runner'});
   assert.match(app.innerHTML, /01:23<\/strong> temps total/);
+  click({page:'session'});
   click({action:'toggle-alternate'});
-  assert.match(app.innerHTML, /aria-pressed="true">↻ &nbsp; Alterner les exercices : activé/);
+  assert.match(app.innerHTML, /aria-pressed="true">↻ &nbsp; Alterner : activé/);
+  click({page:'runner'});
   assert.match(app.innerHTML, /01:28<\/strong> temps total/);
   click({action:'save'});
   assert.equal(JSON.parse(stored).sessions[0].alternate, true);
@@ -341,9 +371,10 @@ test('alternance enregistrée, reprise et redémarrage indépendants du brouillo
   assert.match(app.innerHTML, /Muscle-up/);
   assert.match(app.innerHTML, /Série <strong>1 \/ 1/);
   click({action:'leave-runner'});
+  click({page:'session'});
   click({action:'toggle-alternate'});
   await import('../app.js?alternate-reload-test');
-  click({page:'session'});
+  click({page:'runner'});
   click({action:'resume'});
   assert.match(app.innerHTML, /Muscle-up/);
   click({action:'skip-exercise'});
@@ -394,6 +425,7 @@ test('pause : prochain exercice en grand et exercice terminé en petit', async t
   click({action:'close-detail'});
   click({page:'session'});
   assert.match(app.innerHTML, /class="exercise-images item-image alternating-images"/);
+  click({page:'runner'});
   click({action:'start'});
   now += 3000; interval();
   assert.match(app.innerHTML, /class="exercise-images runner-image alternating-images"/);
@@ -457,6 +489,7 @@ test('décompte vocal avant le repos et la reprise sans remplacer le chrono', as
   t.after(() => { Date.now = originalNow; });
   await import('../app.js?countdown-ticks');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'runner'});
   click({action:'start'});
   for (const [advance, expected] of [[200,'3'],[1000,'2'],[1000,'1']]) {
     now += advance; interval();
@@ -477,6 +510,7 @@ test('décompte vocal avant le repos et la reprise sans remplacer le chrono', as
   assert.equal(spoken.at(-1), '3');
   assert.equal(display.textContent, '00:03');
   await import('../app.js?countdown-ticks-reload');
+  click({page:'runner'});
   click({action:'resume'});
   now += 1000; interval();
   assert.equal(spoken.at(-1), '2');
@@ -523,6 +557,7 @@ test('Deux côtés : même chrono, décomptes et reprise', async t => {
   assert.match(app.innerHTML, /aria-label="Désactiver les deux côtés : Chrono libre"[^>]*>x2/);
   assert.doesNotMatch(app.innerHTML, /data-field="workLeft"/);
   assert.equal(JSON.parse(stored).draft.items[0].work, 20);
+  click({page:'runner'});
   click({action:'start'});
   now += 3000; interval();
   assert.match(app.innerHTML, /Effort 1 \/ 2/);
@@ -537,6 +572,7 @@ test('Deux côtés : même chrono, décomptes et reprise', async t => {
   click({action:'pause'});
   now += 10000;
   await import('../app.js?split-timers-reload');
+  click({page:'runner'});
   click({action:'resume'});
   assert.match(app.innerHTML, /Effort 2 \/ 2/);
   for (const [ms, digit] of [[17000,'3'],[1000,'2'],[1000,'1']]) {
@@ -579,6 +615,7 @@ test('migration de séance active : conservation du temps et des étapes modifi�
   }
   await import('../app.js?halfway-legacy-runner');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'runner'});
   click({action:'resume'});
   assert.match(app.innerHTML, /id="timer-display" role="timer">00:25/);
   const runner = JSON.parse(stored).runner;

@@ -27,15 +27,15 @@ test('langue persistante, fiches, filtres, suivi et voix sans changer les donné
   }
   await import('../app.js?i18n-test');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
-  const language = value => handlers.change({target:{value,hasAttribute:name => name === 'data-language'}});
   assert.equal(document.documentElement.lang, 'fr');
+  assert.match(app.innerHTML, /data-action="language"/);
   click({action:'detail',id:'repdb:push-up'});
   assert.match(app.innerHTML, /id="detail-title" lang="fr">Pompe/);
   assert.doesNotMatch(app.innerHTML, /Traduction française indisponible/);
   click({action:'detail',id:'repdb:90-90-hold'});
   assert.doesNotMatch(app.innerHTML, /Traduction française indisponible/);
   assert.match(app.innerHTML, /<ol lang="fr">/);
-  language('en');
+  click({action:'language'});
   assert.equal(storage.get('fitness-maker-language'), 'en');
   assert.equal(document.documentElement.lang, 'en');
   assert.match(document.title, /Your training/);
@@ -51,9 +51,9 @@ test('langue persistante, fiches, filtres, suivi et voix sans changer les donné
   handlers.input({target:{dataset:{},id:'generator-minutes',value:'2'}});
   handlers.submit({target:{id:'generator'},preventDefault() {}});
   assert.match(app.innerHTML, /Choose a whole number of minutes between 5 and 120/);
-  language('fr');
+  click({action:'language'});
   assert.match(app.innerHTML, /Choisissez une durée entière entre 5 et 120 minutes/);
-  language('en');
+  click({action:'language'});
   assert.match(app.innerHTML, /Choose a whole number of minutes between 5 and 120/);
   click({action:'dismiss'});
   click({page:'tracking'});
@@ -65,12 +65,13 @@ test('langue persistante, fiches, filtres, suivi et voix sans changer les donné
   click({action:'log-cancel'});
   click({page:'session'});
   assert.match(app.innerHTML, new RegExp(localizeExercise(exerciseById('repdb:push-up'),'en').name));
+  click({page:'runner'});
   click({action:'start'});
   assert.equal(spoken[0].lang, 'en-US');
   assert.match(spoken[0].text, /^First exercise:/);
   assert.match(app.innerHTML, /aria-label="Previous exercise"/);
   assert.match(app.innerHTML, /aria-label="Skip step"/);
-  language('fr');
+  click({action:'language'});
   assert.match(app.innerHTML, /aria-label="Passer l’étape"/);
   click({action:'stop'});
   assert.equal(JSON.parse(storage.get(STORAGE_KEY)).draft.items[0].exerciseId, 'repdb:push-up');
@@ -79,9 +80,11 @@ test('langue persistante, fiches, filtres, suivi et voix sans changer les donné
 });
 
 test('la langue mémorisée est restaurée au chargement', async t => {
-  const app = {innerHTML:'',addEventListener() {}};
+  const handlers = {};
+  const app = {innerHTML:'',addEventListener(type, handler) { handlers[type] = handler; }};
   const document = {documentElement:{}, querySelector:selector => selector === '#app' ? app : null, addEventListener() {}};
-  const globals = {document,window:{addEventListener() {}},localStorage:{getItem:key => key === 'fitness-maker-language' ? 'en' : null}};
+  const storage = new Map([['fitness-maker-language', 'en']]);
+  const globals = {document,window:{addEventListener() {}},localStorage:{getItem:key => storage.get(key) ?? null, setItem:(key,value) => storage.set(key,value)}};
   for (const [key,value] of Object.entries(globals)) {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis,key);
     Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
@@ -90,4 +93,12 @@ test('la langue mémorisée est restaurée au chargement', async t => {
   await import('../app.js?i18n-reload');
   assert.equal(document.documentElement.lang,'en');
   assert.match(app.innerHTML,/Main navigation/);
+  assert.match(app.innerHTML,/data-action="language"/);
+  handlers.click({target:{closest:() => ({dataset:{action:'language'}})}});
+  assert.equal(document.documentElement.lang,'fr');
+  assert.equal(storage.get('fitness-maker-language'),'fr');
+  assert.match(app.innerHTML,/Navigation principale/);
+  await import('../app.js?i18n-reload-after-toggle');
+  assert.equal(document.documentElement.lang,'fr');
+  assert.match(app.innerHTML,/Navigation principale/);
 });
