@@ -424,9 +424,10 @@ footer{display:grid;gap:6px;line-height:1.5}
 .topbar-actions{display:flex;align-items:center;gap:8px}
 .topbar-actions .sound-toggle,.runner-header-actions .sound-toggle{width:112px;height:38px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center}
 .language-toggle{font-weight:700}
-.session-layout{grid-template-columns:minmax(0,1fr)}
+.session-layout{grid-template-columns:minmax(0,1fr);margin-top:-40px}
+.session-title{margin:0 0 18px}
+@media(max-width:800px){.session-layout{margin-top:-20px}}
 .session-edit-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.alternate-help{margin:0 0 14px;color:var(--muted);font-size:13px}
 .session-aside{max-width:680px}
 .playing .runner-screen{min-width:0}
 .runner-screen .runner-page .runner-stage .timer-ring{width:clamp(96px,14.5vh,145px);height:clamp(96px,14.5vh,145px)}
@@ -486,16 +487,17 @@ footer{display:grid;gap:6px;line-height:1.5}
 .timer-item .item-fields{display:flex}
 /* Carte exercice : image carrée à gauche, barre d'actions + réglages à droite */
 .session-item:not(.timer-item){position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:6px 10px;padding:10px;align-items:start}
-.session-item:not(.timer-item) .item-image{grid-column:1;grid-row:1 / -1;align-self:start;width:100%;aspect-ratio:1 / 1;min-height:0;max-height:none;height:auto;border-radius:12px;overflow:hidden}
+.session-item:not(.timer-item) .item-image{grid-column:1;grid-row:2 / -1;align-self:start;width:100%;aspect-ratio:1 / 1;min-height:0;max-height:none;height:auto;border-radius:12px;overflow:hidden}
 .session-item:not(.timer-item) .item-image .exercise-image,.session-item:not(.timer-item) .item-image img{width:100%;height:100%;object-fit:contain}
-.session-item:not(.timer-item) .item-heading>.item-number{grid-column:1;grid-row:1;position:absolute;top:16px;left:16px;z-index:2;width:26px;height:26px;font-size:11px}
-.session-item:not(.timer-item) .item-title{grid-column:2;grid-row:1;min-width:0}
+.session-item:not(.timer-item) .item-heading>.item-number{grid-column:1;grid-row:2;position:absolute;top:6px;left:6px;z-index:2;width:26px;height:26px;font-size:11px}
+.session-item:not(.timer-item) .item-title{grid-column:1 / -1;grid-row:1;min-width:0;text-align:center}
 .session-item:not(.timer-item) .item-title .card-kicker{display:none}
-.session-item:not(.timer-item) .item-title h3{margin:0;font-size:14px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.session-item:not(.timer-item) .item-title h3{margin:0;font-size:14px;line-height:1.2}
 .session-item:not(.timer-item) .item-buttons{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%}
 .session-item:not(.timer-item) .item-buttons button{grid-column:span 2;min-width:0;width:100%;height:30px;min-height:0;padding:0;font-size:15px;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
-.session-item:not(.timer-item) .item-buttons .replace-button{grid-column:span 3}
-.session-item:not(.timer-item) .item-buttons .btn-label{display:none}
+.session-item:not(.timer-item) .replacement-label{grid-column:1 / -1;color:#aab5a6;font-size:11px;font-weight:700;text-align:center}
+.session-item:not(.timer-item) .item-buttons .replace-button{grid-column:span 3;gap:3px;font-size:13px}
+.session-item:not(.timer-item) .item-buttons .btn-label{font-size:10px}
 .session-item:not(.timer-item) .item-fields{grid-column:2;grid-row:3;display:grid;grid-template-columns:1fr;gap:4px;align-content:start}
 .session-item:not(.timer-item) .item-fields label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;margin:0}
 .session-item:not(.timer-item) .item-fields .stepper{width:88px;max-width:none;flex:none}
@@ -509,8 +511,4 @@ footer{display:grid;gap:6px;line-height:1.5}
   .session-item:not(.timer-item) .item-buttons{gap:6px}
   .session-item:not(.timer-item) .item-fields .stepper{width:104px}
   .session-item:not(.timer-item) .item-title h3{font-size:16px}
-}
-@media(min-width:900px){
-  .session-item:not(.timer-item) .item-buttons .replace-button{gap:6px;font-size:13px}
-  .session-item:not(.timer-item) .item-buttons .btn-label{display:inline;font-size:12px}
 }

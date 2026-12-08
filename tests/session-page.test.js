@@ -21,7 +21,15 @@ test('remplacement automatique pour les séances manuelles et générées', asyn
   await import('../app.js?automatic-manual');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
+  assert.doesNotMatch(app.innerHTML, /<h1>Ma <em>séance|Une série de chaque bloc à tour de rôle/);
+  assert.match(app.innerHTML, /<span class="replacement-label">Remplacer<\/span>/);
+  assert.match(app.innerHTML, /data-action="replace"[^>]*>.*?<span class="btn-label">Choisir<\/span>/);
+  assert.match(app.innerHTML, /data-action="replace-auto"[^>]*>.*?<span class="btn-label">Auto<\/span>/);
   assert.equal((app.innerHTML.match(/data-action="replace-auto"/g) || []).length, 1);
+  click({action:'language'});
+  assert.match(app.innerHTML, /<span class="replacement-label">Replace<\/span>/);
+  assert.match(app.innerHTML, /<span class="btn-label">Choose<\/span>/);
+  click({action:'language'});
   click({action:'replace-auto', index:'0'});
   let draft = JSON.parse(stored).draft;
   assert.notEqual(draft.items[0].exerciseId, original.exerciseId);
