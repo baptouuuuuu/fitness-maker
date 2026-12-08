@@ -54,7 +54,7 @@ const translations = {
   'Séries terminées':'Sets completed', 'Série':'Set', 'Effort':'Work', 'EN COURS':'IN PROGRESS',
   'Réglages du prochain bloc':'Next block settings', 'Réglages de ce bloc':'Block settings', 'Réglages du bloc terminé':'Completed block settings',
   'EXERCICE TERMINÉ':'COMPLETED EXERCISE', 'Aucun pour le moment':'None yet', 'Terminer la séance':'Finish workout', 'Quitter et reprendre plus tard':'Leave and resume later',
-  'Terminer':'Finish', 'Passer l’étape':'Skip step', 'Exercice suivant':'Next exercise', 'Blocs suivants':'Upcoming blocks', 'Aucun autre bloc':'No more blocks',
+  'Terminer':'Finish', 'Passer l’étape':'Skip step', 'Exercice précédent':'Previous exercise', 'Exercice suivant':'Next exercise', 'Blocs suivants':'Upcoming blocks', 'Aucun autre bloc':'No more blocks',
   'BIEN JOUÉ':'WELL DONE', 'EN PAUSE':'PAUSED', 'EFFORT':'WORK', 'PRÉPARATION':'GET READY', 'REPOS':'REST',
   'Progression de la séance':'Workout progress', '· terminée':'· complete', 'Étape':'Step',
   'Modifier un exercice':'Edit exercise', 'Modifier la séance':'Edit workout', 'Nom':'Name', 'Exercice…':'Exercise…', 'Exercice':'Exercise', 'Retirer':'Remove', 'Unité':'Unit',
@@ -236,7 +236,7 @@ function navButton(page, icon, label) {
   return i18n`<button class="nav-link ${state.page === page ? 'active' : ''}" data-page="${page}" ${state.page === page ? 'aria-current="page"' : ''}><span aria-hidden="true">${icon}</span>${label}${page === 'session' ? i18n`<span class="nav-count">${state.draft.items.length}</span>` : ''}</button>`;
 }
 function languageSelector() {
-  return `<label><span class="sr-only">${language === 'fr' ? 'Langue' : 'Language'}</span><select data-language aria-label="${language === 'fr' ? 'Langue' : 'Language'}"><option value="fr" ${language === 'fr' ? 'selected' : ''}>Français</option><option value="en" ${language === 'en' ? 'selected' : ''}>English</option></select></label>`;
+  return `<label class="language-selector"><span class="sr-only">${language === 'fr' ? 'Langue' : 'Language'}</span><span class="language-icon" aria-hidden="true">◎</span><select data-language aria-label="${language === 'fr' ? 'Langue' : 'Language'}"><option value="fr" ${language === 'fr' ? 'selected' : ''}>FR</option><option value="en" ${language === 'en' ? 'selected' : ''}>EN</option></select><span class="language-arrow" aria-hidden="true"></span></label>`;
 }
 function shell(content) {
   if (state.runner && state.runnerVisible) {
@@ -293,11 +293,20 @@ function detailModal() {
   const exercise = displayById(state.detail);
   return i18n`<div class="overlay detail-overlay"><section class="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title"><button class="close" data-action="close-detail" aria-label="Fermer">×</button><div class="detail-art">${exerciseImage(exercise,'detail-images')}</div><div class="detail-content"><div class="eyebrow muted">${exercise.category} · ${exercise.equipmentDetail}</div><h2 id="detail-title" lang="${nameLanguage(raw)}">${escapeHtml(exercise.name)}</h2>${language === 'fr' && raw.id.includes(':') && (!raw.translations?.fr?.name || !raw.translations?.fr?.steps) ? '<p>Traduction française indisponible : contenu en anglais.</p>' : ''}<div class="tags">${exercise.muscles.map(m => i18n`<span>${escapeHtml(m)}</span>`).join('')}${exercise.mobility ? tr('<span>Étirements / mobilité</span>') : ''}</div><h3>Le mouvement, étape par étape</h3><ol lang="${stepsLanguage(raw)}">${exercise.steps.map(step => i18n`<li>${escapeHtml(step)}</li>`).join('')}</ol>${state.runner && state.runnerVisible ? tr('<p>Le chronomètre continue pendant la consultation.</p>') : i18n`<button class="primary full" data-action="add" data-id="${exercise.id}">${state.replaceIndex !== null ? tr('↺ Choisir cet exercice') : tr('＋ Ajouter à ma séance')}</button>`}</div></section></div>`;
 }
-function runnerTimingControls(runner, index, title) {
-  const item = runner.items[index];
-  const name = escapeHtml(itemName(item));
-  const field = (fieldName,label,min,max) => i18n`<label>${label}<span class="stepper"><button type="button" data-action="adjust-runner" data-index="${index}" data-field="${fieldName}" data-delta="-10" aria-label="Diminuer ${label.toLowerCase()} : ${name}" ${item[fieldName] <= min ? 'disabled' : ''}>−</button><strong>${item[fieldName]}</strong><button type="button" data-action="adjust-runner" data-index="${index}" data-field="${fieldName}" data-delta="10" aria-label="Augmenter ${label.toLowerCase()} : ${name}" ${item[fieldName] >= max ? 'disabled' : ''}>+</button></span></label>`;
-  return i18n`<section class="runner-timing" aria-label="${title} : ${name}"><div class="item-fields">${effortFields(item,index,field,'toggle-runner-split')}${field('rest',tr('REPOS (SEC)'),0,300)}</div></section>`;
+function previousExerciseIndex(runner) {
+  const phase = runner.timeline[runner.index];
+  if (!phase || phase.type === 'prepare') return -1;
+  const targetItemIndex = phase.type === 'rest' ? runner.timeline[runner.index + 1]?.itemIndex : phase.itemIndex;
+  let index = runner.index - 1;
+  while (index >= 0 && (runner.timeline[index].type !== 'work' || runner.timeline[index].itemIndex === targetItemIndex)) index--;
+  if (index < 0) return -1;
+  const itemIndex = runner.timeline[index].itemIndex;
+  while (index > 0) {
+    const previous = runner.timeline.slice(0, index).findLastIndex(item => item.type === 'work');
+    if (previous < 0 || runner.timeline[previous].itemIndex !== itemIndex) break;
+    index = previous;
+  }
+  return index;
 }
 function runnerPage() {
   const runner = state.runner;
@@ -314,14 +323,13 @@ function runnerPage() {
   const title = done ? tr('Bravo, vous l’avez fait !') : working ? escapeHtml(itemName(phase)) : phase.type === 'prepare' ? tr('Préparez-vous') : tr('Temps de repos');
   const eyebrow = done ? tr('SÉANCE TERMINÉE') : working ? tr('C’EST À VOUS') : phase.type === 'prepare' ? tr('ON SE PRÉPARE') : tr('REPRENEZ VOTRE SOUFFLE');
   const setsLine = done || phase.type === 'prepare' ? '' : i18n`<div class="runner-sets">${working ? i18n`Série <strong>${phase.set} / ${phase.sets}</strong>${phase.side ? i18n` · Effort ${phase.side === 'right' ? '1' : '2'} / 2` : ''}` : i18n`Séries terminées <strong>${phase.set} / ${phase.sets}</strong>`}</div>`;
-  const currentBlock = target ? i18n`<div class="runner-current ${working ? 'runner-working' : 'runner-next'}"><small class="runner-next-label">${working ? tr('EN COURS') : nextLabel}</small>${exercise ? exerciseImage(exercise,'runner-image') : ''}${exercise ? i18n`<button class="exercise-name-link runner-exercise-link" data-action="detail" data-id="${escapeHtml(exercise.id)}">${escapeHtml(itemName(target))}</button>` : i18n`<strong>${escapeHtml(itemName(target))}</strong>`}${runnerTimingControls(runner,target.itemIndex,phase.type === 'rest' ? tr('Réglages du prochain bloc') : tr('Réglages de ce bloc'))}</div>` : '';
+  const currentBlock = target ? i18n`<div class="runner-current ${working ? 'runner-working' : 'runner-next'}"><small class="runner-next-label">${working ? tr('EN COURS') : nextLabel}</small>${exercise ? exerciseImage(exercise,'runner-image') : ''}${exercise ? i18n`<button class="exercise-name-link runner-exercise-link" data-action="detail" data-id="${escapeHtml(exercise.id)}">${escapeHtml(itemName(target))}</button>` : i18n`<strong>${escapeHtml(itemName(target))}</strong>`}</div>` : '';
   const lastWork = done ? null : phase.type === 'rest' ? phase : runner.timeline.slice(0,runner.index).reverse().find(item => item.type === 'work');
   const previousExercise = lastWork && displayById(lastWork.exerciseId);
-  const previousControls = lastWork ? runnerTimingControls(runner,lastWork.itemIndex,tr('Réglages du bloc terminé')) : '';
-  const previousBlock = done ? '' : i18n`<section class="runner-previous"><div class="runner-previous-header">${previousExercise ? exerciseImage(previousExercise,'runner-previous-image') : '<div class="runner-previous-image"></div>'}<div><small>EXERCICE TERMINÉ</small><strong>${lastWork ? escapeHtml(itemName(lastWork)) : '—'}</strong><span>${lastWork ? i18n`Série ${lastWork.set} / ${lastWork.sets}` : tr('Aucun pour le moment')}</span></div></div>${previousControls}</section>`;
+  const previousBlock = done ? '' : i18n`<section class="runner-previous"><div class="runner-previous-header">${previousExercise ? exerciseImage(previousExercise,'runner-previous-image') : '<div class="runner-previous-image"></div>'}<div><small>EXERCICE TERMINÉ</small><strong>${lastWork ? escapeHtml(itemName(lastWork)) : '—'}</strong><span>${lastWork ? i18n`Série ${lastWork.set} / ${lastWork.sets}` : tr('Aucun pour le moment')}</span></div></div></section>`;
   const actions = done
     ? tr('<button class="primary" data-action="log-from-runner">Ajouter au suivi</button><button class="secondary" data-action="stop">Terminer</button>')
-    : i18n`<button class="primary runner-control" data-action="pause" aria-label="${runner.paused ? tr('Reprendre') : 'Pause'}" title="${runner.paused ? tr('Reprendre') : 'Pause'}">${runner.paused ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'}</button><button class="runner-control runner-skip" data-action="skip" aria-label="Passer l’étape" title="Passer l’étape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="runner-control runner-skip" data-action="skip-exercise" aria-label="Exercice suivant" title="Exercice suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 8 8-8 8M12 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+    : i18n`<button class="runner-control runner-skip" data-action="previous-exercise" aria-label="Exercice précédent" title="Exercice précédent" ${previousExerciseIndex(runner) < 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="primary runner-control runner-play" data-action="pause" aria-label="${runner.paused ? tr('Reprendre') : 'Pause'}" title="${runner.paused ? tr('Reprendre') : 'Pause'}">${runner.paused ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'}</button><button class="runner-control runner-skip" data-action="skip" aria-label="Passer l’étape" title="Passer l’étape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="runner-control runner-skip" data-action="skip-exercise" aria-label="Exercice suivant" title="Exercice suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 8 8-8 8M12 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   const upcomingBlock = done ? '' : i18n`<div class="runner-upcoming"><h3>Blocs suivants</h3><div class="upcoming-list" role="region" aria-label="Blocs suivants" tabindex="0">${upcoming.length ? upcoming.map(item => { const e = displayById(item.exerciseId); return e ? i18n`<button type="button" class="upcoming-item" data-action="detail" data-id="${escapeHtml(e.id)}" aria-label="Voir ${escapeHtml(e.name)}">${exerciseImage(e,'upcoming-image')}</button>` : i18n`<div class="upcoming-item upcoming-timer">${escapeHtml(itemName(item))}</div>`; }).join('') : tr('<span class="upcoming-empty">Aucun autre bloc</span>')}</div></div>`;
   return i18n`<section class="runner runner-page${done ? ' runner-done' : ''}${phase?.type === 'rest' ? ' runner-rest' : ''}" aria-labelledby="runner-title">
     <header class="runner-header"><div><div class="eyebrow"><span></span> ${eyebrow}</div><h2 id="runner-title">${title}</h2>${setsLine}</div><div class="runner-header-actions">${languageSelector()}<button class="sound-toggle" data-action="sound" aria-pressed="${state.sound}" aria-label="${state.sound ? tr('Son activé') : tr('Son désactivé')}">♪ <span class="sound-label">${state.sound ? tr('Son activé') : tr('Son désactivé')}</span></button><button class="runner-close" data-action="${done ? 'stop' : 'leave-runner'}" aria-label="${done ? tr('Terminer la séance') : tr('Quitter et reprendre plus tard')}">×</button></div></header>
@@ -645,6 +653,7 @@ function advanceRunner(index) {
   runner.elapsed = runner.timeline.slice(0,runner.index).reduce((sum,phase) => sum + phase.duration,0);
   runner.startedAt = Date.now();
   runner.remaining = runner.timeline[runner.index]?.duration || 0;
+  runner.spoken = undefined;
   announcePhase();
   persist();
   render();
@@ -677,47 +686,6 @@ function tick() {
     lastRunnerCheckpoint = Date.now();
     persist();
   }
-}
-function rebuildRunnerTail(runner) {
-  const phase = runner.timeline[runner.index];
-  const rebuilt = buildTimeline(runner.items, runner.alternate);
-  const sameSet = other => other.itemIndex === phase.itemIndex && other.set === phase.set;
-  let tail;
-  if (phase.type === 'prepare') {
-    tail = rebuilt.slice(1);
-  } else if (phase.type === 'work') {
-    let anchor = rebuilt.findIndex(other => other.type === 'work' && sameSet(other));
-    if (rebuilt[anchor]?.side === 'right' && phase.side !== 'right') anchor++;
-    tail = rebuilt.slice(anchor + 1);
-    if (phase.side === 'right' && tail[0]?.side === 'left' && sameSet(tail[0])) {
-      tail[0] = {...tail[0], duration:phase.duration};
-    }
-  } else {
-    const nextWork = runner.timeline.slice(runner.index + 1).find(next => next.type === 'work');
-    const nextIndex = nextWork ? rebuilt.findIndex(next => next.type === 'work' && next.itemIndex === nextWork.itemIndex && next.set === nextWork.set) : -1;
-    tail = nextIndex >= 0 ? rebuilt.slice(nextIndex) : [];
-  }
-  runner.timeline = [...runner.timeline.slice(0,runner.index + 1), ...tail];
-}
-function canAdjustRunnerItem(runner, index) {
-  const phase = runner.timeline[runner.index];
-  return !!phase && (phase.itemIndex === index ||
-    (phase.type === 'rest' && runner.timeline[runner.index + 1]?.itemIndex === index) ||
-    (phase.type === 'work' && runner.timeline.slice(0,runner.index).reverse().find(item => item.type === 'work')?.itemIndex === index));
-}
-function adjustRunnerTiming(itemIndex, field, delta) {
-  const runner = state.runner;
-  if (!runner || !['work','rest'].includes(field) || !Number.isInteger(delta) || Math.abs(delta) !== 10) return;
-  if (!runner.paused) tick();
-  if (!canAdjustRunnerItem(runner, itemIndex)) return;
-  const item = runner.items[itemIndex];
-  const [min,max] = field === 'rest' ? [0,300] : [5,MAX_WORK];
-  const value = Math.max(min, Math.min(max, item[field] + delta));
-  if (value === item[field]) return;
-  item[field] = value;
-  rebuildRunnerTail(runner);
-  persist();
-  render();
 }
 app.addEventListener('click', event => {
   const button = event.target.closest('button');
@@ -800,16 +768,6 @@ app.addEventListener('click', event => {
       setSplit(item, !item.sides);
       persist(); render(); break;
     }
-    case 'toggle-runner-split': {
-      const runner = state.runner;
-      if (!runner) break;
-      if (!runner.paused) tick();
-      const item = runner.items[index];
-      if (!canAdjustRunnerItem(runner, index) || !item) break;
-      setSplit(item, !item.sides);
-      rebuildRunnerTail(runner);
-      persist(); render(); break;
-    }
     case 'toggle-alternate':
       state.draft.alternate = state.draft.alternate !== true;
       persist(); render(); break;
@@ -841,7 +799,6 @@ app.addEventListener('click', event => {
       item[field] = Math.max(min, Math.min(max, (item[field] ?? 0) + Number(button.dataset.delta)));
       persist(); render(); break;
     }
-    case 'adjust-runner': adjustRunnerTiming(index, button.dataset.field, Number(button.dataset.delta)); break;
     case 'remove': state.draft.items.splice(index,1); persist(); render(); break;
     case 'clear-all':
       if (!state.draft.items.length || !confirm(tr('Supprimer tous les blocs de cette séance ?'))) break;
@@ -897,6 +854,14 @@ app.addEventListener('click', event => {
     case 'skip': {
       const r = state.runner;
       advanceRunner(r.index + 1); break;
+    }
+    case 'previous-exercise': {
+      const r = state.runner;
+      if (!r) break;
+      if (!r.paused) tick();
+      const previous = previousExerciseIndex(r);
+      if (previous >= 0) advanceRunner(previous);
+      break;
     }
     case 'skip-exercise': {
       const r = state.runner;

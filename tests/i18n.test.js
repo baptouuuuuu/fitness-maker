@@ -68,6 +68,7 @@ test('langue persistante, fiches, filtres, suivi et voix sans changer les donné
   click({action:'start'});
   assert.equal(spoken[0].lang, 'en-US');
   assert.match(spoken[0].text, /^First exercise:/);
+  assert.match(app.innerHTML, /aria-label="Previous exercise"/);
   assert.match(app.innerHTML, /aria-label="Skip step"/);
   language('fr');
   assert.match(app.innerHTML, /aria-label="Passer l’étape"/);
