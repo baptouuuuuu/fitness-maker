@@ -163,17 +163,13 @@ test('la séance en cours reste indépendante du brouillon', async t => {
   await import('../app.js');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
-  assert.doesNotMatch(app.innerHTML, /Une séance en cours|Nouvelle séance|data-action="(?:start|resume|save|export-draft)"/);
+  assert.match(app.innerHTML, /class="session-launch-bar"[\s\S]*data-action="(?:start|save|export-draft)"/);
   click({page:'runner'});
   assert.match(app.innerHTML, /Une séance en cours/);
-  assert.match(app.innerHTML, /Nouvelle séance/);
-  for (const action of ['start', 'resume', 'save', 'export-draft']) {
-    assert.match(app.innerHTML, new RegExp(`data-action="${action}"`));
-  }
+  assert.doesNotMatch(app.innerHTML, /Nouvelle séance|data-action="(?:start|save|export-draft)"/);
+  assert.match(app.innerHTML, /data-action="resume"/);
   assert.match(app.innerHTML, /00:38<\/strong> temps restant/);
   assert.match(app.innerHTML, /00:53<\/strong> temps total/);
-  assert.match(app.innerHTML, /01:53<\/strong> temps total/);
-  assert.match(app.innerHTML, /3<\/strong> séries/);
 
   click({action:'restart-runner'});
   let state = JSON.parse(stored);
@@ -230,7 +226,6 @@ test('une séance en arrière-plan continue et survit au rechargement', async t 
   click({page:'runner'});
   assert.doesNotMatch(app.innerHTML, /runner-page/);
   assert.match(app.innerHTML, /Une séance en cours[\s\S]*En arrière-plan/);
-  assert.match(app.innerHTML, /Nouvelle séance/);
   assert.match(app.innerHTML, /data-action="resume"[^>]*>[^<]*Ouvrir la séance/);
   assert.equal(JSON.parse(stored).runner.running, true);
   click({action:'resume'});
@@ -253,7 +248,8 @@ test('une séance en arrière-plan continue et survit au rechargement', async t 
   assert.doesNotMatch(app.innerHTML, /runner-page/);
   assert.equal(JSON.parse(stored).runner.running, true);
   click({page:'runner'});
-  assert.match(app.innerHTML, /Une séance en cours[\s\S]*Nouvelle séance/);
+  assert.match(app.innerHTML, /Une séance en cours/);
+  assert.doesNotMatch(app.innerHTML, /Nouvelle séance|data-action="(?:start|save|export-draft)"/);
   click({action:'resume'});
   assert.match(app.innerHTML, /runner-page/);
   click({action:'background-runner'});
@@ -285,8 +281,8 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
   await import('../app.js?saved-session-test');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
+  assert.match(app.innerHTML, /class="session-launch-bar"[\s\S]*data-action="start"[\s\S]*data-action="save"[\s\S]*data-action="export-draft"/);
   click({action:'adjust', index:'0', field:'sets', delta:'1'});
-  click({page:'runner'});
   answer = '  Séance B  ';
   click({action:'save'});
   let state = JSON.parse(stored);
@@ -298,7 +294,6 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
 
   click({page:'session'});
   click({action:'adjust', index:'0', field:'sets', delta:'1'});
-  click({page:'runner'});
   answer = 'Séance A';
   click({action:'save'});
   assert.match(app.innerHTML, /porte déjà ce nom/);
@@ -334,10 +329,35 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
   assert.match(app.innerHTML, /<h2>Séance A<\/h2>/);
   assert.match(app.innerHTML, /<h2>Séance C<\/h2>/);
   click({action:'load', id:copyId});
-  click({page:'runner'});
   answer = 'Séance C';
   click({action:'save'});
   assert.equal(JSON.parse(stored).sessions.length, 2);
+});
+
+test('démarrer une séance depuis la barre compacte de Ma séance', async t => {
+  const handlers = {};
+  const app = {innerHTML:'', addEventListener(type, handler) { handlers[type] = handler; }};
+  let stored = JSON.stringify({sound:false, draft:{id:null, name:'Ma séance', items:[{exerciseId:'0001',sets:1,work:20,rest:0}]}});
+  const globals = {
+    document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}},
+    localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key,value) { if (key === STORAGE_KEY) stored = value; }},
+    setInterval:() => 1,
+    clearInterval:() => {}
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
+    t.after(() => descriptor ? Object.defineProperty(globalThis,key,descriptor) : delete globalThis[key]);
+  }
+  await import('../app.js?start-from-session');
+  const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
+  click({page:'session'});
+  assert.match(app.innerHTML, /class="session-launch-bar"[\s\S]*data-action="start"/);
+  assert.doesNotMatch(app.innerHTML, /class="launch-panel"[\s\S]*data-action="start"/);
+  click({action:'start'});
+  assert.match(app.innerHTML, /runner-page/);
+  assert.ok(JSON.parse(stored).runner);
 });
 
 test('alternance enregistrée, reprise et redémarrage indépendants du brouillon', async t => {
@@ -364,12 +384,11 @@ test('alternance enregistrée, reprise et redémarrage indépendants du brouillo
   t.after(() => { Date.now = originalNow; });
   await import('../app.js?alternate-test');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
-  click({page:'runner'});
-  assert.match(app.innerHTML, /01:23<\/strong> temps total/);
   click({page:'session'});
+  assert.match(app.innerHTML, /01:23<\/strong> temps total/);
   click({action:'toggle-alternate'});
   assert.match(app.innerHTML, /aria-pressed="true">↻ &nbsp; Alterner : activé/);
-  click({page:'runner'});
+  click({page:'session'});
   assert.match(app.innerHTML, /01:28<\/strong> temps total/);
   click({action:'save'});
   assert.equal(JSON.parse(stored).sessions[0].alternate, true);
