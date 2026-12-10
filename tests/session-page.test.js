@@ -266,9 +266,10 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
   const original = {id:'original', name:'Séance A', items:[{exerciseId:'0001', sets:1, work:30, rest:10}]};
   let stored = JSON.stringify({sound:false, sessions:[original], draft:structuredClone(original)});
   let answer;
+  const errors = [];
   const globals = {
     document:{querySelector:selector => selector === '#app' ? app : null, addEventListener() {}},
-    window:{scrollTo() {}, addEventListener() {}},
+    window:{scrollTo() {}, addEventListener() {}, alert:message => errors.push(message)},
     localStorage:{getItem:key => key === STORAGE_KEY ? stored : null, setItem(key, value) { if (key === STORAGE_KEY) stored = value; }},
     prompt:() => answer,
     confirm:() => true
@@ -281,7 +282,7 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
   await import('../app.js?saved-session-test');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
-  assert.match(app.innerHTML, /class="session-launch-bar"[\s\S]*data-action="start"[\s\S]*data-action="save"[\s\S]*data-action="export-draft"/);
+  assert.match(app.innerHTML, /class="session-launch-bar"[\s\S]*class="session-launch-stat"[\s\S]*Temps total[\s\S]*class="session-launch-stat"[\s\S]*Blocs[\s\S]*class="session-launch-stat"[\s\S]*Séries[\s\S]*data-action="start"[\s\S]*data-action="save"[\s\S]*data-action="export-draft"/);
   click({action:'adjust', index:'0', field:'sets', delta:'1'});
   answer = '  Séance B  ';
   click({action:'save'});
@@ -296,10 +297,13 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
   click({action:'adjust', index:'0', field:'sets', delta:'1'});
   answer = 'Séance A';
   click({action:'save'});
-  assert.match(app.innerHTML, /porte déjà ce nom/);
+  assert.equal(errors.at(-1), 'Une séance porte déjà ce nom. Choisissez un autre nom.');
+  assert.doesNotMatch(app.innerHTML, /class="notice"|role="alert"/);
   assert.equal(JSON.parse(stored).sessions[1].items[0].sets, 2);
   answer = 'Séance B';
+  const errorsBeforeSave = errors.length;
   click({action:'save'});
+  assert.equal(errors.length, errorsBeforeSave);
   state = JSON.parse(stored);
   assert.equal(state.sessions.length, 2);
   assert.equal(state.sessions[1].items[0].sets, 3);
@@ -309,10 +313,10 @@ test('enregistrement sous un nouveau nom et renommage préservent les séances e
   const copyId = state.sessions[1].id;
   answer = 'Séance A';
   click({action:'rename', id:copyId});
-  assert.match(app.innerHTML, /porte déjà ce nom/);
+  assert.equal(errors.at(-1), 'Une séance porte déjà ce nom. Choisissez un autre nom.');
   answer = '   ';
   click({action:'rename', id:copyId});
-  assert.match(app.innerHTML, /entre 1 et 80/);
+  assert.equal(errors.at(-1), 'Choisissez un nom de séance entre 1 et 80 caractères.');
   answer = null;
   click({action:'rename', id:copyId});
   assert.equal(JSON.parse(stored).sessions[1].name, 'Séance B');
@@ -385,11 +389,11 @@ test('alternance enregistrée, reprise et redémarrage indépendants du brouillo
   await import('../app.js?alternate-test');
   const click = dataset => handlers.click({target:{closest:() => ({dataset})}});
   click({page:'session'});
-  assert.match(app.innerHTML, /01:23<\/strong> temps total/);
+  assert.match(app.innerHTML, /<span>Temps total<\/span><strong>01:23<\/strong>/);
   click({action:'toggle-alternate'});
   assert.match(app.innerHTML, /aria-pressed="true">↻ &nbsp; Alterner : activé/);
   click({page:'session'});
-  assert.match(app.innerHTML, /01:28<\/strong> temps total/);
+  assert.match(app.innerHTML, /<span>Temps total<\/span><strong>01:28<\/strong>/);
   click({action:'save'});
   assert.equal(JSON.parse(stored).sessions[0].alternate, true);
   click({action:'start'});

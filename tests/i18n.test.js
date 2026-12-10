@@ -11,11 +11,12 @@ test('langue persistante, fiches, filtres, suivi et voix sans changer les donné
     logs:[{id:'one',date:'2026-01-02',name:'Ma séance',entries:[{exerciseId:'repdb:push-up',sets:[{reps:8,weight:null}]}]}]
   })]]);
   const spoken = [];
+  const errors = [];
   const meta = {setAttribute(name, value) { this[name] = value; }};
   const document = {documentElement:{}, title:'', querySelector:selector => selector === '#app' ? app : selector.startsWith('meta') ? meta : null, addEventListener() {}};
   const synth = {speaking:false,pending:false,speak:utterance => spoken.push(utterance),cancel() {}};
   const globals = {
-    document, window:{scrollTo() {}, addEventListener() {}, speechSynthesis:synth, SpeechSynthesisUtterance:true},
+    document, window:{scrollTo() {}, addEventListener() {}, alert:message => errors.push(message), speechSynthesis:synth, SpeechSynthesisUtterance:true},
     SpeechSynthesisUtterance:class { constructor(text) { this.text = text; } },
     localStorage:{getItem:key => storage.get(key) ?? null, setItem:(key,value) => storage.set(key,value)},
     confirm:() => true
@@ -50,12 +51,12 @@ test('langue persistante, fiches, filtres, suivi et voix sans changer les donné
   assert.match(app.innerHTML, /Search in French or English/);
   handlers.input({target:{dataset:{},id:'generator-minutes',value:'2'}});
   handlers.submit({target:{id:'generator'},preventDefault() {}});
-  assert.match(app.innerHTML, /Choose a whole number of minutes between 5 and 120/);
+  assert.equal(errors.at(-1), 'Choose a whole number of minutes between 5 and 120.');
+  assert.doesNotMatch(app.innerHTML, /class="notice"|role="alert"/);
   click({action:'language'});
-  assert.match(app.innerHTML, /Choisissez une durée entière entre 5 et 120 minutes/);
+  assert.equal(errors.at(-1), 'Choose a whole number of minutes between 5 and 120.');
   click({action:'language'});
-  assert.match(app.innerHTML, /Choose a whole number of minutes between 5 and 120/);
-  click({action:'dismiss'});
+  assert.doesNotMatch(app.innerHTML, /data-action="dismiss"/);
   click({page:'tracking'});
   assert.match(app.innerHTML, /Jan 2, 2026/);
   assert.match(app.innerHTML, /Ma séance/);
@@ -65,6 +66,7 @@ test('langue persistante, fiches, filtres, suivi et voix sans changer les donné
   click({action:'log-cancel'});
   click({page:'session'});
   assert.match(app.innerHTML, new RegExp(localizeExercise(exerciseById('repdb:push-up'),'en').name));
+  assert.match(app.innerHTML, /Total time[\s\S]*Blocks[\s\S]*Sets/);
   click({page:'runner'});
   click({action:'start'});
   assert.equal(spoken[0].lang, 'en-US');

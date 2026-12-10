@@ -38,7 +38,7 @@ const translations = {
   'Annuler':'Cancel', 'LA COLLECTION':'THE COLLECTION', 'Favoris':'Favorites', 'Trier par nom':'Sort by name', 'Trier par pertinence':'Sort by relevance', 'Trier par':'Sort by',
   ' exercice':' exercise', ' à découvrir':' to discover', 'FAITES-VOUS PLAISIR':'ENJOY YOURSELF', 'Déjà dans votre séance':'Already in your workout',
   'Afficher plus':'Show more', 'Aucun exercice ne correspond à ces filtres.':'No exercises match these filters.',
-  'Ma ':'My ', 'séance.':'workout.', 'Détails de la séance':'Workout details', 'Tout supprimer':'Remove all', 'Chrono libre':'Free timer', 'Ajouter des exercices':'Add exercises',
+  'Ma ':'My ', 'séance.':'workout.', 'Détails de la séance':'Workout details', 'Temps total':'Total time', 'Blocs':'Blocks', 'Séries':'Sets', 'Tout supprimer':'Remove all', 'Chrono libre':'Free timer', 'Ajouter des exercices':'Add exercises',
   'Alterner les exercices':'Alternate exercises', 'Alterner :':'Alternate:', 'activé':'on', 'désactivé':'off', 'Une série de chaque bloc à tour de rôle, chrono libre compris.':'One set from each block in turn, including free timers.',
   'Monter ':'Move up ', 'Descendre ':'Move down ', 'Retirer ':'Remove ', 'Remplacer cet exercice':'Replace this exercise', 'Remplacement automatique':'Automatic replacement', 'Remplacer':'Replace',
   'Ajoutez un exercice ou un chrono libre.':'Add an exercise or a free timer.', 'Une séance en cours':'Workout in progress', 'Terminée':'Finished', 'En pause':'Paused', 'En arrière-plan':'In background',
@@ -105,8 +105,6 @@ const translations = {
 };
 const translationPattern = new RegExp(Object.keys(translations).sort((a,b) => b.length-a.length).map(key => key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 const tr = text => language === 'en' ? String(text).replace(translationPattern, match => translations[match]) : text;
-const reverseTranslations = Object.fromEntries(Object.entries(translations).map(([fr,en]) => [en,fr]));
-const reversePattern = new RegExp(Object.keys(reverseTranslations).sort((a,b) => b.length-a.length).map(key => key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 const i18n = (parts, ...values) => parts.map((part, i) => tr(part) + (i < values.length ? values[i] : '')).join('');
 const plural = count => (language === 'en' ? count !== 1 : count > 1) ? 's' : '';
 const localized = exercise => exercise && (catalog.localizeExercise ? catalog.localizeExercise(exercise, language) : exercise);
@@ -117,7 +115,8 @@ const stepsLanguage = exercise => language === 'fr' && exercise.id.includes(':')
   language === 'en' && !exercise.id.includes(':') && localized(exercise).steps === exercise.steps ? 'fr' : language;
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const uid = () => globalThis.crypto?.randomUUID?.() || i18n`${Date.now()}-${Math.random().toString(36).slice(2)}`;
-let warning = '';
+let storageUnavailable = false;
+let startupStorageError = '';
 let saved;
 try {
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -125,7 +124,8 @@ try {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('Données invalides');
 } catch {
   saved = {};
-  warning = tr('Les données locales sont illisibles ou inaccessibles. Vérifiez le stockage de votre navigateur.');
+  storageUnavailable = true;
+  startupStorageError = tr('Les données locales sont illisibles ou inaccessibles. Vérifiez le stockage de votre navigateur.');
 }
 const validItems = items => Array.isArray(items) && items.every(item => validateItem(item) && (item.exerciseId === null || byId(item.exerciseId)));
 const COUNTDOWN_SECONDS = 3;
@@ -201,8 +201,10 @@ function persist() {
   try {
     const runner = state.runner ? snapshotRunner(state.runner) : state.resumeRunner ? snapshotRunner(state.resumeRunner) : null;
     localStorage.setItem(STORAGE_KEY, JSON.stringify({favorites:state.favorites, sessions:state.sessions, logs:state.logs, draft:state.draft, sound:state.sound, runner}));
+    storageUnavailable = false;
   } catch {
-    warning = tr('Enregistrement impossible : le stockage local est indisponible ou plein.');
+    if (!storageUnavailable) showError(tr('Enregistrement impossible : le stockage local est indisponible ou plein.'));
+    storageUnavailable = true;
   }
 }
 function snapshotRunner(runner) {
@@ -211,9 +213,8 @@ function snapshotRunner(runner) {
   if (runner.paused && elapsed >= total) return null;
   return {items:runner.items, timeline:runner.timeline, name:runner.name, ...(runner.alternate ? {alternate:true} : {}), elapsed:Math.min(elapsed,total), ...(runner.paused ? {} : {running:true, savedAt:Date.now()})};
 }
-function notify(message) {
-  warning = message;
-  render();
+function showError(message) {
+  window.alert(message);
 }
 function speak(text, {interrupt = true} = {}) {
   if (!state.sound) return;
@@ -247,7 +248,7 @@ function soundToggle() {
 }
 function shell(content) {
   const playerVisible = state.runner && state.runnerVisible;
-  return i18n`<div class="layout${playerVisible ? ' playing' : ''}"><aside class="sidebar"><div class="brand"><span class="brand-mark">✳</span><div>fitness<span>maker</span><small>VOTRE ESPACE À VOUS</small></div></div><div class="nav-label">ESPACE PERSONNEL</div><nav aria-label="Navigation principale">${navButton('library','▦',tr('Bibliothèque'))}${navButton('session','◫',tr('Ma séance'))}${navButton('runner','▶',tr('Entraînement'))}${navButton('saved','♡',tr('Mes séances'))}${navButton('tracking','↗',tr('Suivi'))}</nav><div class="sidebar-bottom"><span>✦</span><div><strong>À votre rythme.</strong><p>Chaque mouvement compte.</p></div></div></aside>${playerVisible ? i18n`<main class="runner-screen">${warning ? i18n`<div class="notice" role="alert">${escapeHtml(warning)} <button data-action="dismiss" aria-label="Fermer">×</button></div>` : ''}${runnerPage()}</main>` : i18n`<main><header class="topbar"><span>VOTRE ESPACE FITNESS</span><div class="topbar-actions">${languageSelector()}${soundToggle()}</div></header>${warning ? i18n`<div class="notice" role="alert">${escapeHtml(warning)} <button data-action="dismiss" aria-label="Fermer">×</button></div>` : ''}<div class="content">${content}</div><footer><div class="footer-motivation">${escapeHtml(motivation[motivationIndex][language === 'fr' ? 0 : 1])}</div><div>Images des exercices : <a href="https://repdb.co" target="_blank" rel="noopener noreferrer">RepDB</a></div></footer></main>`}</div>${state.detail ? detailModal() : ''}${state.chart && !playerVisible ? chartModal() : ''}`;
+  return i18n`<div class="layout${playerVisible ? ' playing' : ''}"><aside class="sidebar"><div class="brand"><span class="brand-mark">✳</span><div>fitness<span>maker</span><small>VOTRE ESPACE À VOUS</small></div></div><div class="nav-label">ESPACE PERSONNEL</div><nav aria-label="Navigation principale">${navButton('library','▦',tr('Bibliothèque'))}${navButton('session','◫',tr('Ma séance'))}${navButton('runner','▶',tr('Entraînement'))}${navButton('saved','♡',tr('Mes séances'))}${navButton('tracking','↗',tr('Suivi'))}</nav><div class="sidebar-bottom"><span>✦</span><div><strong>À votre rythme.</strong><p>Chaque mouvement compte.</p></div></div></aside>${playerVisible ? i18n`<main class="runner-screen">${runnerPage()}</main>` : i18n`<main><header class="topbar"><span>VOTRE ESPACE FITNESS</span><div class="topbar-actions">${languageSelector()}${soundToggle()}</div></header><div class="content">${content}</div><footer><div class="footer-motivation">${escapeHtml(motivation[motivationIndex][language === 'fr' ? 0 : 1])}</div><div>Images des exercices : <a href="https://repdb.co" target="_blank" rel="noopener noreferrer">RepDB</a></div></footer></main>`}</div>${state.detail ? detailModal() : ''}${state.chart && !playerVisible ? chartModal() : ''}`;
 }
 function filtersUI(filters, scope) {
   return i18n`<div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input type="search" data-search="${scope}" placeholder="Rechercher en français ou en anglais..." value="${escapeHtml(filters.search)}" aria-label="Rechercher un exercice ou un muscle"></label></div><fieldset class="equipment-filters"><legend>Parties du corps <small>— plusieurs choix possibles</small></legend><div class="keyword-list">${BODY_PART_FILTERS.map(({id,label}) => i18n`<label><input type="checkbox" data-body-part="${scope}" value="${id}" ${filters.bodyParts.includes(id) ? 'checked' : ''}> ${tr(label)}</label>`).join('')}</div><small>Sans sélection : toutes les parties du corps.</small></fieldset><fieldset class="equipment-filters"><legend>Type d’exercice <small>— plusieurs choix possibles</small></legend><div class="keyword-list">${[['strength',tr('Renforcement')],['stretching',tr('Étirement')],['mobility',tr('Mobilité')]].map(([value,label]) => i18n`<label><input type="checkbox" data-exercise-type="${scope}" value="${value}" ${filters.types.includes(value) ? 'checked' : ''}> ${tr(label)}</label>`).join('')}</div><small>Sans sélection : tous les types d’exercice.</small></fieldset><fieldset class="equipment-filters"><legend>Matériel disponible <small>— plusieurs choix possibles</small></legend><div class="keyword-list">${EQUIPMENT_FILTERS.map(([value,label]) => i18n`<label><input type="checkbox" data-equipment-group="${scope}" value="${value}" ${filters.equipmentGroups.includes(value) ? 'checked' : ''}> ${tr(label)}</label>`).join('')}</div><small>Sans sélection : exercices sans matériel. Seuls les exercices compatibles avec votre matériel sont affichés ; le tapis est facultatif. Machines regroupe les autres équipements de salle.</small></fieldset>`;
@@ -280,7 +281,7 @@ function sessionPage() {
   const items = state.draft.items;
   const total = buildTimeline(items, state.draft.alternate === true).reduce((sum, phase) => sum + phase.duration, 0);
   const sets = items.reduce((sum, item) => sum + item.sets, 0);
-  return i18n`<section class="session-layout"><div><div class="session-launch-bar"><div class="session-launch-stats"><span><strong>${formatTime(total)}</strong> temps total</span><span><strong>${items.length}</strong> bloc${plural(items.length)}</span><span><strong>${sets}</strong> série${plural(sets)}</span></div><div class="session-launch-actions"><button class="primary" data-action="start" ${items.length ? '' : 'disabled'}>▶ &nbsp; Démarrer</button><button class="secondary" data-action="save" ${items.length ? '' : 'disabled'}>♡ &nbsp; Enregistrer</button><button class="secondary" data-action="export-draft" ${items.length ? '' : 'disabled'}>Exporter JSON</button></div></div><div class="section-heading session-title"><h2>Détails de la séance <span class="count">${items.length}</span></h2><div class="session-heading-actions"><div class="session-edit-actions"><button class="secondary danger clear-session-button" data-action="clear-all" ${items.length ? '' : 'disabled'}>Tout supprimer</button><button class="secondary alternate-toggle" data-action="toggle-alternate" aria-label="${tr('Alterner les exercices')}" aria-pressed="${state.draft.alternate === true}">↻ &nbsp; Alterner : ${state.draft.alternate === true ? tr('activé') : tr('désactivé')}</button></div><div class="session-add"><button class="secondary session-add-button" data-action="add-timer">＋ Chrono libre</button><button class="secondary session-add-button" data-page="library">＋ Ajouter des exercices</button></div></div></div>${items.length ? items.map((item,index) => {
+  return i18n`<section class="session-layout"><div><div class="session-launch-bar"><div class="session-launch-stats"><div class="session-launch-stat"><span>Temps total</span><strong>${formatTime(total)}</strong></div><div class="session-launch-stat"><span>Blocs</span><strong>${items.length}</strong></div><div class="session-launch-stat"><span>Séries</span><strong>${sets}</strong></div></div><div class="session-launch-actions"><button class="primary" data-action="start" ${items.length ? '' : 'disabled'}>▶ &nbsp; Démarrer</button><button class="secondary" data-action="save" ${items.length ? '' : 'disabled'}>♡ &nbsp; Enregistrer</button><button class="secondary" data-action="export-draft" ${items.length ? '' : 'disabled'}>Exporter JSON</button></div></div><div class="section-heading session-title"><h2>Détails de la séance <span class="count">${items.length}</span></h2><div class="session-heading-actions"><div class="session-edit-actions"><button class="secondary danger clear-session-button" data-action="clear-all" ${items.length ? '' : 'disabled'}>Tout supprimer</button><button class="secondary alternate-toggle" data-action="toggle-alternate" aria-label="${tr('Alterner les exercices')}" aria-pressed="${state.draft.alternate === true}">↻ &nbsp; Alterner : ${state.draft.alternate === true ? tr('activé') : tr('désactivé')}</button></div><div class="session-add"><button class="secondary session-add-button" data-action="add-timer">＋ Chrono libre</button><button class="secondary session-add-button" data-page="library">＋ Ajouter des exercices</button></div></div></div>${items.length ? items.map((item,index) => {
     const e=displayById(item.exerciseId);
     const name=escapeHtml(itemName(item));
     const field = (key,label,min,max) => itemField(index,key,label,item[key],min,max,10);
@@ -477,7 +478,7 @@ function add(id) {
   if (!byId(id)) return;
   if (state.replaceIndex !== null) {
     const item = state.draft.items[state.replaceIndex];
-    if (!item) return notify(tr('Cet exercice ne peut plus être remplacé.'));
+    if (!item) return showError(tr('Cet exercice ne peut plus être remplacé.'));
     item.exerciseId = id;
     syncSplit(item, byId(id));
     state.replaceIndex = null;
@@ -497,25 +498,25 @@ function submitLog() {
   const entries = [];
   for (const entry of draft.entries) {
     if (!entry.exerciseId && !entry.sets.some(set => set.value !== '' || set.weight !== '')) continue;
-    if (!entry.exerciseId) return notify(tr('Choisissez un exercice de la liste pour chaque ligne.'));
+    if (!entry.exerciseId) return showError(tr('Choisissez un exercice de la liste pour chaque ligne.'));
     const unit = entry.unit === 'seconds' ? 'seconds' : 'reps';
     const max = unit === 'seconds' ? 3600 : 999;
     const sets = [];
     for (const set of entry.sets) {
       if (set.value === '' && set.weight === '') continue;
       const value = Number(set.value), weight = set.weight === '' ? null : Number(set.weight);
-      if (!Number.isInteger(value) || value < 1 || value > max || (weight !== null && (!Number.isFinite(weight) || weight < 0 || weight > 1000))) return notify(i18n`${unit === 'seconds' ? tr('Secondes') : tr('Répétitions')} : 1 à ${max}. Poids : 0 à 1000 kg.`);
+      if (!Number.isInteger(value) || value < 1 || value > max || (weight !== null && (!Number.isFinite(weight) || weight < 0 || weight > 1000))) return showError(i18n`${unit === 'seconds' ? tr('Secondes') : tr('Répétitions')} : 1 à ${max}. Poids : 0 à 1000 kg.`);
       sets.push({[unit]:value, weight});
     }
     if (sets.length) entries.push({exerciseId:entry.exerciseId, unit, sets});
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) return notify(tr('Choisissez une date.'));
-  if (!entries.length) return notify(tr('Ajoutez au moins un exercice avec une série.'));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) return showError(tr('Choisissez une date.'));
+  if (!entries.length) return showError(tr('Ajoutez au moins un exercice avec une série.'));
   if (draft.logId) {
     const log = state.logs.find(item => item.id === draft.logId);
-    if (!log) return notify(tr('Cette séance n’existe plus dans le suivi.'));
+    if (!log) return showError(tr('Cette séance n’existe plus dans le suivi.'));
     if (editingEntry) {
-      if (!log.entries[draft.entryIndex]) return notify(tr('Cet exercice n’existe plus dans cette séance.'));
+      if (!log.entries[draft.entryIndex]) return showError(tr('Cet exercice n’existe plus dans cette séance.'));
       log.entries[draft.entryIndex] = entries[0];
     } else {
       log.date = draft.date;
@@ -530,9 +531,8 @@ function submitLog() {
     state.calendarDate = draft.date;
   }
   state.logDraft = null;
-  warning = '';
   persist();
-  notify(warning || (draft.logId ? tr('Modifications enregistrées.') : tr('Séance ajoutée au suivi.')));
+  render();
 }
 function newLogDraft(name = '', entries = [{exerciseId:null, sets:[emptySet()]}]) {
   state.logDraft = {date:today(), name, entries, logId:null, entryIndex:null};
@@ -564,23 +564,22 @@ function editLogDraft(logId, entryIndex = null) {
   };
 }
 function save() {
-  if (!state.draft.items.length) return notify(tr('Ajoutez un exercice ou un chrono avant d’enregistrer.'));
+  if (!state.draft.items.length) return showError(tr('Ajoutez un exercice ou un chrono avant d’enregistrer.'));
   const input = prompt(tr('Nom de la séance'), state.draft.name);
   if (input === null) return;
   const name = input.trim();
-  if (!name || name.length > 80) return notify(tr('Choisissez un nom de séance entre 1 et 80 caractères.'));
+  if (!name || name.length > 80) return showError(tr('Choisissez un nom de séance entre 1 et 80 caractères.'));
   const current = state.sessions.find(item => item.id === state.draft.id);
   if ((!current || current.name !== name) && state.sessions.some(item => item.name === name)) {
-    return notify(tr('Une séance porte déjà ce nom. Choisissez un autre nom.'));
+    return showError(tr('Une séance porte déjà ce nom. Choisissez un autre nom.'));
   }
   if (!current || current.name !== name) state.draft.id = uid();
   state.draft.name = name;
   const session = structuredClone(state.draft);
   const index = state.sessions.findIndex(item => item.id === session.id);
   if (index >= 0) state.sessions[index] = session; else state.sessions.push(session);
-  warning = '';
   persist();
-  notify(warning || tr('Séance enregistrée dans ce navigateur.'));
+  render();
 }
 function renameSession(id) {
   const session = state.sessions.find(item => item.id === id);
@@ -588,19 +587,18 @@ function renameSession(id) {
   const input = prompt(tr('Nouveau nom de la séance'), session.name);
   if (input === null) return;
   const name = input.trim();
-  if (!name || name.length > 80) return notify(tr('Choisissez un nom de séance entre 1 et 80 caractères.'));
+  if (!name || name.length > 80) return showError(tr('Choisissez un nom de séance entre 1 et 80 caractères.'));
   if (name !== session.name && state.sessions.some(item => item.name === name)) {
-    return notify(tr('Une séance porte déjà ce nom. Choisissez un autre nom.'));
+    return showError(tr('Une séance porte déjà ce nom. Choisissez un autre nom.'));
   }
   session.name = name;
   if (state.draft.id === id) state.draft.name = name;
-  warning = '';
   persist();
-  notify(warning || tr('Séance renommée.'));
+  render();
 }
 function downloadSession(session) {
-  if (!session.name.trim()) return notify(tr('Donnez un nom à votre séance avant de l’exporter.'));
-  if (!session.items.length || !validItems(session.items)) return notify(tr('Vérifiez les blocs avant d’exporter la séance.'));
+  if (!session.name.trim()) return showError(tr('Donnez un nom à votre séance avant de l’exporter.'));
+  if (!session.items.length || !validItems(session.items)) return showError(tr('Vérifiez les blocs avant d’exporter la séance.'));
   const url = URL.createObjectURL(new Blob([exportSession({...session, name:session.name.trim()})], {type:'application/json'}));
   const link = document.createElement('a');
   link.href = url;
@@ -613,15 +611,14 @@ async function loadSessionFile(file) {
     if (file.size > 1024 * 1024) throw new Error(tr('Le fichier dépasse la limite de 1 Mo.'));
     const session = importSession(await file.text(), byId);
     state.sessions.push({id:uid(), ...session});
-    warning = '';
     persist();
-    notify(warning || tr('Séance importée dans Mes séances.'));
+    render();
   } catch (error) {
-    notify(tr(error.message || 'Impossible de lire ce fichier.'));
+    showError(tr(error.message || 'Impossible de lire ce fichier.'));
   }
 }
 function start(items = state.draft.items, name = state.draft.name, alternate = state.draft.alternate === true) {
-  if (!items.length || !validItems(items)) return notify(tr('Vérifiez les blocs et leurs durées avant de démarrer.'));
+  if (!items.length || !validItems(items)) return showError(tr('Vérifiez les blocs et leurs durées avant de démarrer.'));
   const timeline = buildTimeline(items, alternate);
   state.runner = {timeline,items:structuredClone(items),name,alternate,index:0,remaining:timeline[0].duration,elapsed:0,startedAt:Date.now(),paused:false};
   state.page = 'runner';
@@ -709,11 +706,9 @@ app.addEventListener('click', event => {
   switch (action) {
     case 'language': {
       const next = language === 'fr' ? 'en' : 'fr';
-      if (language === 'en') warning = warning.replace(reversePattern, match => reverseTranslations[match]);
       language = next;
-      if (language === 'en') warning = tr(warning);
       exerciseOptions = null;
-      try { localStorage.setItem(LANGUAGE_KEY, language); } catch { warning = tr('Enregistrement impossible : le stockage local est indisponible ou plein.'); }
+      try { localStorage.setItem(LANGUAGE_KEY, language); } catch { showError(tr('Enregistrement impossible : le stockage local est indisponible ou plein.')); }
       speechGeneration++;
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       render();
@@ -756,7 +751,6 @@ app.addEventListener('click', event => {
       newLogDraft(session.name, entries.length ? entries : undefined);
       render(); window.scrollTo(0,0); break;
     }
-    case 'dismiss': warning = ''; render(); break;
     case 'sound': state.sound = !state.sound; if (!state.sound && 'speechSynthesis' in window) { speechGeneration++; window.speechSynthesis.cancel(); } persist(); render(); break;
     case 'filter-favorites': state.onlyFavorites = !state.onlyFavorites; state.limit = 24; render(); break;
     case 'more': state.limit += 24; render(); break;
@@ -780,10 +774,9 @@ app.addEventListener('click', event => {
         state.draft.items[index].exerciseId = exerciseId;
         syncSplit(state.draft.items[index], byId(exerciseId));
       } catch (error) {
-        notify(tr(error.message));
+        showError(tr(error.message));
         break;
       }
-      warning = '';
       persist(); render(); break;
     }
     case 'cancel-replace': state.replaceIndex = null; state.page = 'session'; state.detail = null; render(); break;
@@ -931,7 +924,7 @@ app.addEventListener('submit', event => {
   let items;
   const filters = structuredClone({search:state.search, bodyParts:state.bodyParts, equipmentGroups:state.equipmentGroups, types:state.types, ...(state.onlyFavorites ? {favoriteIds:state.favorites} : {})});
   try { items = generateSession(exercises, Number(state.generatorMinutes), filters); }
-  catch (error) { notify(tr(error.message)); return; }
+  catch (error) { showError(tr(error.message)); return; }
   if (state.draft.items.length && !confirm(tr('Remplacer la séance actuelle ? Les modifications non enregistrées seront perdues.'))) return;
   state.draft = {id:null, name:tr('Séance générée'), items, generationFilters:filters};
   state.page = 'session';
@@ -999,7 +992,7 @@ app.addEventListener('change', event => {
     const candidate = {...item,[field]:value};
     if (!target.value || !validateItem(candidate)) {
       target.value = item[field];
-      notify(i18n`Valeurs autorisées : 1 à ${MAX_SETS} séries, 5 à ${MAX_WORK} secondes par effort et 0 à 300 secondes de repos.`);
+      showError(i18n`Valeurs autorisées : 1 à ${MAX_SETS} séries, 5 à ${MAX_WORK} secondes par effort et 0 à 300 secondes de repos.`);
     } else { item[field] = value; persist(); render(); }
   }
 });
@@ -1030,3 +1023,4 @@ if (state.runner && state.runner.timeline[state.runner.index]) {
   timerId = setInterval(tick, 200);
 }
 render();
+if (startupStorageError) showError(startupStorageError);
